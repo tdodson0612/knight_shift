@@ -53,6 +53,39 @@ class CompanySubscription {
     return true;
   }
 
+  /// Plans are priced by team size. The tier keys stay
+  /// starter / professional / enterprise so Stripe and the database
+  /// don't change; only the names and limits shown here are new.
+  static const Map<String, int> peopleLimits = {
+    'starter': 10,
+    'professional': 30,
+    'enterprise': 75,
+  };
+
+  static const Map<String, String> planNames = {
+    'starter': 'Small',
+    'professional': 'Team',
+    'enterprise': 'Business',
+  };
+
+  /// Largest team the company can have right now. Free trials get
+  /// the biggest plan so people can try everything.
+  int get peopleLimit {
+    if (isTrialing) return peopleLimits['enterprise']!;
+    return peopleLimits[tier] ?? peopleLimits['starter']!;
+  }
+
+  String get planName => planNames[tier] ?? 'Small';
+
+  /// The smallest plan that fits [people] team members, or null if
+  /// the team is bigger than every plan.
+  static String? planForTeamSize(int people) {
+    for (final tier in ['starter', 'professional', 'enterprise']) {
+      if (people <= peopleLimits[tier]!) return tier;
+    }
+    return null;
+  }
+
   int get daysLeftInTrial {
     if (!isTrialing || trialEnd == null) return 0;
     final diff = trialEnd!.difference(DateTime.now()).inDays;

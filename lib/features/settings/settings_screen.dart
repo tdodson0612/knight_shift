@@ -696,7 +696,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 _sectionHeader("Company"),
                 _infoTile(Icons.business, "Company", companyName),
-                _infoTile(Icons.badge, "Role", role),
+                _infoTile(Icons.badge, "Role", role.isEmpty ? role : role[0].toUpperCase() + role.substring(1)),
 
                 if (isManager && overtimeSettings != null) ...[
                   const SizedBox(height: 24),

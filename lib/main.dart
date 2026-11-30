@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'core/services/supabase_service.dart';
 import 'core/services/deep_link_service.dart';
+import 'core/theme/app_theme.dart';
 import 'features/billing/billing_screen.dart';
 import 'features/splash/splash_router.dart';
 
@@ -73,9 +74,7 @@ class _MyAppState extends State<MyApp> {
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Knight Shift',
-      theme: ThemeData(
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
       // 🔥 SINGLE ENTRY POINT (NO ROOT ROUTER ANYMORE)
       home: const SplashRouter(),
     );

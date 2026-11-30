@@ -1,6 +1,7 @@
 // lib/features/employees/employee_profile_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 import '../../shared/models/employee_profile.dart';
 import '../../shared/models/availability_model.dart';
@@ -335,11 +336,11 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     children: [
                       CircleAvatar(
                         radius: 24,
-                        backgroundColor: Colors.teal.shade100,
+                        backgroundColor: AppColors.blueTint2,
                         child: Text(
                           employee.initials,
                           style: TextStyle(
-                            color: Colors.teal.shade800,
+                            color: AppColors.blueDark,
                             fontWeight: FontWeight.w700,
                             fontSize: 16,
                           ),
@@ -586,10 +587,10 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   label: Text(skill.label),
                   selected: assigned,
                   onSelected: (v) => _toggleSkill(skill, v),
-                  selectedColor: Colors.teal.shade100,
-                  checkmarkColor: Colors.teal.shade700,
+                  selectedColor: AppColors.blueTint2,
+                  checkmarkColor: AppColors.blue,
                   labelStyle: TextStyle(
-                    color: assigned ? Colors.teal.shade800 : Colors.grey.shade700,
+                    color: assigned ? AppColors.blueDark : Colors.grey.shade700,
                     fontWeight: assigned ? FontWeight.w600 : FontWeight.w400,
                   ),
                 );

@@ -1,6 +1,7 @@
 // lib/features/billing/billing_screen.dart
 
 import 'package:flutter/material.dart';
+import '../legal/privacy_terms_screen.dart' show supportEmail;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/session_service.dart';
@@ -150,45 +151,42 @@ class _BillingScreenState extends State<BillingScreen> {
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
+                    Text(
+                      "Every plan includes every feature. You pay by team size.",
+                      style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                    ),
+                    const SizedBox(height: 12),
                     _tierCard(
                       tierKey: "starter",
-                      name: "Starter",
+                      name: "Small",
                       price: "\$15/mo",
-                      tagline: "For small businesses just getting started",
-                      features: const [
-                        "Week schedule, open shifts & swaps",
-                        "Time clock with optional photo & location check",
-                        "Payroll from punched hours, with overtime",
-                        "Time off & availability",
-                      ],
-                      isCurrent: subscription!.tier == 'starter',
+                      tagline: "Up to 10 people",
+                      features: _allFeatures,
+                      isCurrent: subscription!.isActive &&
+                          subscription!.tier == 'starter',
                     ),
                     _tierCard(
                       tierKey: "professional",
-                      name: "Professional",
-                      price: "\$50/mo",
-                      tagline: "For growing businesses that need deeper insight",
-                      features: const [
-                        "Everything in Starter",
-                        "Team insights & reliability tracking",
-                        "Overtime & labor budget warnings",
-                        "Payroll spreadsheet (CSV) export",
-                        "Accountant access",
-                      ],
-                      isCurrent: subscription!.tier == 'professional',
+                      name: "Team",
+                      price: "\$35/mo",
+                      tagline: "Up to 30 people",
+                      features: _allFeatures,
+                      isCurrent: subscription!.isActive &&
+                          subscription!.tier == 'professional',
                     ),
                     _tierCard(
                       tierKey: "enterprise",
-                      name: "Enterprise",
-                      price: "\$100/mo",
-                      tagline: "For large or multi-location organizations",
-                      features: const [
-                        "Everything in Professional",
-                        "Several companies under one login",
-                        "Time card change history",
-                        "Incident reports",
-                      ],
-                      isCurrent: subscription!.tier == 'enterprise',
+                      name: "Business",
+                      price: "\$69/mo",
+                      tagline: "Up to 75 people",
+                      features: _allFeatures,
+                      isCurrent: subscription!.isActive &&
+                          subscription!.tier == 'enterprise',
+                    ),
+                    Text(
+                      "More than 75 people? Email $supportEmail",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
                     ),
                     const SizedBox(height: 24),
                     OutlinedButton(
@@ -265,7 +263,9 @@ class _BillingScreenState extends State<BillingScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            Text("Current plan: ${s.tier[0].toUpperCase()}${s.tier.substring(1)}"),
+            Text(s.isTrialing
+                ? "Free trial — up to ${s.peopleLimit} people"
+                : "Current plan: ${s.planName} (up to ${s.peopleLimit} people)"),
             if (s.isTrialing && s.trialEnd != null)
               Text("Trial ends: ${_formatDate(s.trialEnd!)}"),
             if (s.currentPeriodEnd != null)
@@ -341,7 +341,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: checkingOut ? null : () => _upgradeTo(tierKey),
-                  child: Text(checkingOut ? "Opening Checkout..." : "Upgrade to $name"),
+                  child: Text(checkingOut ? "Opening Checkout..." : "Choose $name"),
                 ),
               ),
           ],
@@ -351,4 +351,11 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   String _formatDate(DateTime d) => "${d.month}/${d.day}/${d.year}";
+
+  static const List<String> _allFeatures = [
+    "Week schedule, open shifts & swaps",
+    "Time clock with optional photo & location check",
+    "Payroll from punched hours, with overtime",
+    "Time off, availability & reports",
+  ];
 }

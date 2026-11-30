@@ -35,6 +35,25 @@ class InviteService {
       );
     }
 
+    // Plans are priced by team size: people already on the team plus
+    // invites still waiting must fit the plan's limit.
+    final subscription = await SubscriptionService.getSubscription(companyId);
+    final members =
+        await _db.from('company_members').select('id').eq('company_id', companyId);
+    final waiting = await _db
+        .from('company_invites')
+        .select('id')
+        .eq('company_id', companyId)
+        .eq('status', 'pending');
+    final teamSize = members.length + waiting.length;
+    if (teamSize >= subscription.peopleLimit) {
+      throw Exception(
+        "Your ${subscription.planName} plan covers up to "
+        "${subscription.peopleLimit} people (including waiting invites). "
+        "Upgrade in Billing to add more.",
+      );
+    }
+
     final existing = await _db
         .from('company_invites')
         .select('id')

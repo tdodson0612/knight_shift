@@ -1,6 +1,7 @@
 // lib/features/time_clock/home_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/session_service.dart';
@@ -430,7 +431,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              "Role: $role",
+                              "Role: ${role.isEmpty ? role : role[0].toUpperCase() + role.substring(1)}",
                               style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.grey.shade700,
@@ -474,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.teal.shade800,
+                                color: AppColors.blueDark,
                               ),
                             ),
                           ),
@@ -488,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               onPressed: _toggleClock,
                               style: ButtonStyle(
                                 backgroundColor: WidgetStateProperty.all(
-                                  clockedIn ? Colors.red.shade600 : Colors.teal.shade600,
+                                  clockedIn ? Colors.red.shade600 : AppColors.blue,
                                 ),
                                 foregroundColor: WidgetStateProperty.all(Colors.white),
                                 overlayColor: WidgetStateProperty.resolveWith(

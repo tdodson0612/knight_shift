@@ -1,5 +1,5 @@
 name: knight_shift
-description: "A new Flutter project."
+description: "Knight Shift — scheduling, time clock and payroll for small teams."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -33,4 +33,5 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/knightshiftlogo.png
+    - assets/images/logo_mark.png
+    - assets/images/logo_full.png

@@ -1,6 +1,7 @@
 // lib/features/manager/manager_dashboard.dart
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -859,11 +860,11 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
                       radius: 18,
-                      backgroundColor: Colors.teal.shade50,
+                      backgroundColor: AppColors.blueTint,
                       child: Text(
                         e.initials,
                         style: TextStyle(
-                          color: Colors.teal.shade700,
+                          color: AppColors.blue,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),

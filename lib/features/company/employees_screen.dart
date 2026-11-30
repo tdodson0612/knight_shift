@@ -1,6 +1,7 @@
 // lib/features/company/employees_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/services/employee_service.dart';
@@ -98,11 +99,11 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Colors.teal.shade50,
+                          backgroundColor: AppColors.blueTint,
                           child: Text(
                             e.initials,
                             style: TextStyle(
-                              color: Colors.teal.shade800,
+                              color: AppColors.blueDark,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

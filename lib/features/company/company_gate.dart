@@ -163,12 +163,12 @@ class _CompanyGateState extends State<CompanyGate> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Knight Shift",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
+                  Image.asset(
+                    'assets/images/logo_full.png',
+                    height: 170,
+                    semanticLabel: 'Knight Shift',
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   Text(
                     "Schedules, time clock and time off for small teams.",
                     textAlign: TextAlign.center,
@@ -220,9 +220,21 @@ class _CompanyGateState extends State<CompanyGate> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Icon(Icons.mark_email_unread_outlined,
+                          size: 56, color: Colors.grey.shade400),
+                      const SizedBox(height: 16),
                       const Text(
-                        "No invites found.\nAsk a manager to invite you, or create your own company.",
+                        "No invites yet",
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "Ask your manager to invite the email you signed up "
+                        "with, then reopen the app. Running "
+                        "the business? Create your company.",
                         textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey.shade700),
                       ),
                       const SizedBox(height: 20),
                       ElevatedButton(
@@ -234,14 +246,26 @@ class _CompanyGateState extends State<CompanyGate> {
                 ),
               )
             : ListView.builder(
-                itemCount: pendingInvites.length,
+                padding: const EdgeInsets.all(16),
+                itemCount: pendingInvites.length + 1,
                 itemBuilder: (context, index) {
+                  if (index == pendingInvites.length) {
+                    return TextButton(
+                      onPressed: _openCompanySelection,
+                      child: const Text("Create my own company instead"),
+                    );
+                  }
                   final invite = pendingInvites[index];
+                  final role = invite.role.isEmpty
+                      ? 'Employee'
+                      : invite.role[0].toUpperCase() + invite.role.substring(1);
 
-                  return ListTile(
-                    leading: const Icon(Icons.mail),
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                    leading: const Icon(Icons.mail_outline),
                     title: Text(invite.companyName ?? 'Company'),
-                    subtitle: Text("Role: ${invite.role}"),
+                    subtitle: Text("Invited as $role"),
                     trailing: ElevatedButton(
                       onPressed: acceptingInviteId == null
                           ? () => acceptInvite(invite)
@@ -249,6 +273,7 @@ class _CompanyGateState extends State<CompanyGate> {
                       child: Text(
                         acceptingInviteId == invite.id ? "Joining..." : "Accept",
                       ),
+                    ),
                     ),
                   );
                 },

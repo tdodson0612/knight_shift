@@ -5,6 +5,7 @@
 // its comments; tap "Add" on a day (or the + button) to add a shift.
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/services/shift_service.dart';
@@ -97,7 +98,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
       _weekShifts.where((s) => s.isPending || s.isSwapPending).length;
 
   Color _statusColor(ShiftModel s) {
-    if (s.isOpen) return Colors.teal;
+    if (s.isOpen) return AppColors.blue;
     if (s.isPending) return Colors.orange;
     if (s.isSwapRequested || s.isSwapPending) return Colors.purple;
     if (s.isRejected || s.isCancelled) return Colors.grey;
@@ -541,7 +542,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
       ScheduleUtils.mondayOf(DateTime.now()),
     );
     return Material(
-      color: Colors.teal.shade50,
+      color: AppColors.blueTint,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(
@@ -561,7 +562,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: Colors.teal.shade900,
+                      color: AppColors.navy,
                     ),
                   ),
                   if (!isThisWeek)
@@ -607,7 +608,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
-                  color: isToday ? Colors.teal.shade800 : null,
+                  color: isToday ? AppColors.blueDark : null,
                 ),
               ),
               if (isToday)
@@ -615,7 +616,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
                   padding: const EdgeInsets.only(left: 8),
                   child: Text(
                     'Today',
-                    style: TextStyle(color: Colors.teal.shade700, fontSize: 12),
+                    style: TextStyle(color: AppColors.blue, fontSize: 12),
                   ),
                 ),
               const Spacer(),

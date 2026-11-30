@@ -5,6 +5,7 @@
 // own approved shifts lets them offer it to a coworker (swap).
 
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/services/shift_service.dart';
@@ -269,7 +270,7 @@ class _MyShiftsScreenState extends State<MyShiftsScreen> {
     if (s.isPending) return Colors.orange;
     if (s.isRejected) return Colors.grey;
     if (s.isSwapRequested || s.isSwapPending) return Colors.purple;
-    return Colors.teal;
+    return AppColors.blue;
   }
 
   // ----------------------------

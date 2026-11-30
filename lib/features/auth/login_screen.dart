@@ -108,8 +108,8 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Image.asset(
-                  'assets/images/knightshiftlogo.png',
-                  height: 100,
+                  'assets/images/logo_mark.png',
+                  height: 96,
                 ),
                 const SizedBox(height: 24),
                 const Text(
@@ -122,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "Workforce management platform",
+                  "Scheduling, time clock and payroll",
                   style: TextStyle(
                     fontSize: 15,
                     color: Colors.grey.shade600,
