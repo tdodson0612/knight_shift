@@ -1,20 +1,21 @@
 // lib/features/manager/scheduling_screen.dart
+//
+// Manager's week schedule: one week at a time, a list per day that
+// fits a phone screen. Tap a shift to approve, edit, delete or see
+// its comments; tap "Add" on a day (or the + button) to add a shift.
 
 import 'package:flutter/material.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/services/shift_service.dart';
 import '../../core/services/employee_service.dart';
-import '../../core/services/labor_budget_service.dart';
-import '../../core/services/overtime_service.dart';
-import '../../core/services/employee_skill_service.dart';
-
+import '../../core/utils/friendly_error.dart';
+import '../../core/utils/schedule_utils.dart';
 import '../../shared/models/shift_model.dart';
 import '../../shared/models/employee_profile.dart';
-import '../../shared/models/employee_skill_model.dart';
 import '../scheduling/shift_detail_sheet.dart';
 import 'recurring_shift_screen.dart';
-import '../../core/utils/friendly_error.dart';
+import 'shift_editor_screen.dart';
 
 class ManagerSchedulingScreen extends StatefulWidget {
   const ManagerSchedulingScreen({super.key});
@@ -26,13 +27,11 @@ class ManagerSchedulingScreen extends StatefulWidget {
 
 class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
   bool loading = true;
-  bool creating = false;
+  bool busy = false;
 
   List<ShiftModel> shifts = [];
   List<EmployeeProfile> employees = [];
-
-  final int startHour = 6;
-  final int endHour = 22;
+  DateTime weekStart = ScheduleUtils.mondayOf(DateTime.now());
 
   @override
   void initState() {
@@ -42,788 +41,669 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
 
   Future<void> load() async {
     final companyId = SessionService.activeCompanyId;
-
-    setState(() => loading = true);
-
     if (companyId == null) {
       setState(() => loading = false);
       return;
     }
 
+    setState(() => loading = true);
     try {
       final results = await Future.wait([
         ShiftService.getCompanyShifts(companyId),
         EmployeeService.getCompanyEmployees(companyId),
       ]);
-
       shifts = results[0] as List<ShiftModel>;
       employees = results[1] as List<EmployeeProfile>;
-    } catch (_) {
-      shifts = [];
-      employees = [];
+    } catch (e) {
+      _showError(e);
     }
-
-    setState(() => loading = false);
+    if (mounted) setState(() => loading = false);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final weekStart = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - DateTime.monday));
-    final weekEnd = weekStart.add(const Duration(days: 6));
+  // ----------------------------
+  // HELPERS
+  // ----------------------------
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Weekly Schedule"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.repeat),
-            tooltip: "Recurring Shifts",
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RecurringShiftScreen()),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.content_copy),
-            tooltip: "Copy This Week to Next Week",
-            onPressed: _copyWeek,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: "Refresh",
-            onPressed: load,
-          ),
-        ],
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  color: Colors.teal.shade50,
-                  child: Text(
-                    "Week of ${_fmtDate(weekStart)} – ${_fmtDate(weekEnd)}",
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.teal.shade700,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                  color: Colors.teal.shade50,
-                  child: const Text(
-                    "Tap empty slot to schedule • Long-press empty slot for open shift • Long-press shift for details",
-                    style: TextStyle(fontSize: 12, color: Colors.teal),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                Expanded(child: _buildGrid()),
-              ],
-            ),
+  void _showError(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
     );
   }
 
-  Widget _buildGrid() {
-    return Column(
-      children: [
-        _header(),
-        Expanded(
-          child: Row(
-            children: List.generate(
-              7,
-              (day) => Expanded(child: _day(day)),
-            ),
-          ),
-        ),
-      ],
-    );
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Widget _header() {
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    final now = DateTime.now();
-    final weekStart = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - DateTime.monday));
-
-    return Row(
-      children: List.generate(7, (i) {
-        final date = weekStart.add(Duration(days: i));
-        final isToday = date.year == now.year &&
-            date.month == now.month &&
-            date.day == now.day;
-
-        return Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            color: isToday ? Colors.teal.shade100 : Colors.grey.shade200,
-            child: Column(
-              children: [
-                Text(
-                  days[i],
-                  style: TextStyle(
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                    fontSize: 12,
-                    color: isToday ? Colors.teal.shade900 : Colors.grey.shade800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  "${date.month}/${date.day}",
-                  style: TextStyle(
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
-                    fontSize: 11,
-                    color: isToday ? Colors.teal.shade700 : Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }),
-    );
+  String _nameFor(String? userId) {
+    if (userId == null) return 'Open shift';
+    for (final e in employees) {
+      if (e.userId == userId) return e.displayName;
+    }
+    return 'Former employee';
   }
 
-  Widget _day(int dayIndex) {
-    final dayShifts = shifts.where((s) {
-      return s.startTime.weekday == dayIndex + 1;
-    }).toList();
-
-    return Stack(
-      children: [
-        Column(
-          children: List.generate(endHour - startHour, (i) {
-            final hour = i + startHour;
-
-            return GestureDetector(
-              onTap: () => _create(dayIndex, hour),
-              onLongPress: () => _postOpenShift(dayIndex, hour),
-              child: Container(
-                height: 60,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: Colors.grey.shade300),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ),
-        ...dayShifts.map(_shift),
-      ],
-    );
+  List<ShiftModel> get _weekShifts {
+    final end = weekStart.add(const Duration(days: 7));
+    return shifts
+        .where(
+          (s) => !s.startTime.isBefore(weekStart) && s.startTime.isBefore(end),
+        )
+        .toList();
   }
+
+  int get _needsReview =>
+      _weekShifts.where((s) => s.isPending || s.isSwapPending).length;
 
   Color _statusColor(ShiftModel s) {
-    if (s.isOpen) return Colors.teal.shade100;
-    if (s.isPending) return Colors.orange.shade300;
-    if (s.isRejected) return Colors.red.shade200;
-    if (s.isCancelled) return Colors.grey.shade400;
-    if (s.isSwapRequested || s.isSwapPending) return Colors.purple.shade200;
-    return Colors.blue.shade200; // approved
+    if (s.isOpen) return Colors.teal;
+    if (s.isPending) return Colors.orange;
+    if (s.isSwapRequested || s.isSwapPending) return Colors.purple;
+    if (s.isRejected || s.isCancelled) return Colors.grey;
+    return Colors.blue;
   }
 
-  EmployeeProfile? _employeeFor(String? userId) {
-    if (userId == null) return null;
-    return employees.firstWhere(
-      (e) => e.userId == userId,
-      orElse: () => EmployeeProfile(
-        userId: userId,
-        companyId: '',
-        role: 'employee',
-        displayName: userId,
-        email: '',
+  String? _statusLabel(ShiftModel s) {
+    if (s.isOpen) return 'Open — anyone can claim';
+    if (s.isPending) return 'Request — needs your review';
+    if (s.isSwapRequested) return 'Swap offered to a coworker';
+    if (s.isSwapPending) {
+      return 'Swap to ${_nameFor(s.swapTargetUserId)} — needs your review';
+    }
+    return null;
+  }
+
+  // ----------------------------
+  // ADD / EDIT
+  // ----------------------------
+
+  Future<void> _openEditor({ShiftModel? shift, DateTime? day}) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ShiftEditorScreen(
+          shift: shift,
+          initialDay: day ?? _defaultDay(),
+          employees: employees,
+          allShifts: shifts,
+        ),
       ),
     );
+    if (saved == true) await load();
   }
 
-  Widget _shift(ShiftModel s) {
-    final start = s.startTime;
-    final end = s.endTime;
+  DateTime _defaultDay() {
+    final today = DateTime.now();
+    final end = weekStart.add(const Duration(days: 7));
+    if (!today.isBefore(weekStart) && today.isBefore(end)) return today;
+    return weekStart;
+  }
 
-    final top = ((start.hour - startHour) * 60 + start.minute).toDouble();
-    final height = end.difference(start).inMinutes.toDouble();
+  // ----------------------------
+  // SHIFT ACTIONS
+  // ----------------------------
 
-    final emp = _employeeFor(s.userId);
-    final label = s.isOpen ? "Open Shift" : (emp?.displayName ?? "Unknown");
-
-    final block = Container(
-      height: height,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: _statusColor(s),
-        borderRadius: BorderRadius.circular(6),
-        border: s.isOpen
-            ? Border.all(color: Colors.teal.shade700, width: 1.5)
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            "${_formatTime(start)} – ${_formatTime(end)}",
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (s.requiredSkillId != null) ...[
-            const SizedBox(height: 2),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(3),
+  Future<void> _shiftActions(ShiftModel s) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                _nameFor(s.userId),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              child: Text(
-                "Skill required",
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade700,
-                ),
+              subtitle: Text(ScheduleUtils.range(s.startTime, s.endTime)),
+            ),
+            const Divider(height: 1),
+            if (s.isPending) ...[
+              _actionTile(
+                sheetContext,
+                'approve',
+                Icons.check_circle_outline,
+                'Approve request',
+                Colors.green,
               ),
+              _actionTile(
+                sheetContext,
+                'reject',
+                Icons.cancel_outlined,
+                'Reject request',
+                Colors.red,
+              ),
+            ],
+            if (s.isSwapPending) ...[
+              _actionTile(
+                sheetContext,
+                'approve_swap',
+                Icons.check_circle_outline,
+                'Approve swap',
+                Colors.green,
+              ),
+              _actionTile(
+                sheetContext,
+                'reject_swap',
+                Icons.cancel_outlined,
+                'Reject swap',
+                Colors.red,
+              ),
+            ],
+            _actionTile(
+              sheetContext,
+              'edit',
+              Icons.edit_outlined,
+              'Edit shift',
+              null,
+            ),
+            _actionTile(
+              sheetContext,
+              'details',
+              Icons.chat_bubble_outline,
+              'Comments & checklist',
+              null,
+            ),
+            _actionTile(
+              sheetContext,
+              'delete',
+              Icons.delete_outline,
+              'Delete shift',
+              Colors.red,
             ),
           ],
-        ],
+        ),
       ),
     );
 
-    VoidCallback? onTap;
-    if (s.isPending && emp != null) {
-      onTap = () => _reviewShift(s, emp);
-    } else if (s.isSwapPending) {
-      onTap = () => _reviewSwap(s);
+    if (!mounted) return;
+    if (action == null) return;
+    switch (action) {
+      case 'approve':
+      case 'reject':
+        await _review(s, approve: action == 'approve');
+        break;
+      case 'approve_swap':
+      case 'reject_swap':
+        await _reviewSwap(s, approve: action == 'approve_swap');
+        break;
+      case 'edit':
+        await _openEditor(shift: s);
+        break;
+      case 'details':
+        await showShiftDetailSheet(context, s);
+        break;
+      case 'delete':
+        await _delete(s);
+        break;
     }
+  }
 
-    return Positioned(
-      top: top,
-      left: 4,
-      right: 4,
-      child: GestureDetector(
-        onTap: onTap,
-        onLongPress: () => showShiftDetailSheet(context, s),
-        child: block,
-      ),
+  Widget _actionTile(
+    BuildContext sheetContext,
+    String value,
+    IconData icon,
+    String label,
+    Color? color,
+  ) {
+    return ListTile(
+      leading: Icon(icon, color: color),
+      title: Text(label, style: TextStyle(color: color)),
+      onTap: () => Navigator.pop(sheetContext, value),
     );
   }
 
-  // ----------------------------
-  // POST AN OPEN SHIFT (long-press an empty slot)
-  // ----------------------------
-  Future<void> _postOpenShift(int day, int hour) async {
-    if (creating) return;
-
-    final companyId = SessionService.activeCompanyId;
+  Future<void> _review(ShiftModel s, {required bool approve}) async {
     final managerId = SessionService.activeUserId;
-    if (companyId == null || managerId == null) return;
+    if (managerId == null) return;
 
-    final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day, hour)
-        .add(Duration(days: day - now.weekday));
-    final end = start.add(const Duration(hours: 8));
+    String note = '';
+    if (!approve) {
+      final entered = await _askForNote();
+      if (entered == null) return; // cancelled
+      note = entered;
+    }
 
+    setState(() => busy = true);
+    try {
+      if (approve) {
+        await ShiftService.approveShift(shiftId: s.id, managerId: managerId);
+      } else {
+        await ShiftService.rejectShift(
+          shiftId: s.id,
+          managerId: managerId,
+          note: note.isEmpty ? null : note,
+        );
+      }
+      _showMessage(approve ? 'Shift approved' : 'Shift rejected');
+      await load();
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// Returns the note ('' for none), or null if the manager cancelled.
+  Future<String?> _askForNote() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reject request?'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: 'Reason (optional)',
+            border: OutlineInputBorder(),
+          ),
+          maxLines: 2,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Reject', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    return result;
+  }
+
+  Future<void> _reviewSwap(ShiftModel s, {required bool approve}) async {
+    final managerId = SessionService.activeUserId;
+    if (managerId == null) return;
+
+    setState(() => busy = true);
+    try {
+      if (approve) {
+        await ShiftService.approveSwap(shiftId: s.id, managerId: managerId);
+      } else {
+        await ShiftService.rejectSwap(shiftId: s.id, managerId: managerId);
+      }
+      _showMessage(approve ? 'Swap approved' : 'Swap rejected');
+      await load();
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _delete(ShiftModel s) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Post Open Shift"),
+        title: const Text('Delete this shift?'),
         content: Text(
-          "${_formatTime(start)} – ${_formatTime(end)}\n\n"
-          "Any employee will be able to claim this shift, subject to "
-          "your approval.",
+          '${_nameFor(s.userId)}\n${ScheduleUtils.range(s.startTime, s.endTime)}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: const Text('Cancel'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Post"),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
-
     if (confirmed != true) return;
 
-    setState(() => creating = true);
+    setState(() => busy = true);
     try {
-      await ShiftService.postOpenShift(
-        companyId: companyId,
-        start: start,
-        end: end,
-        createdBy: managerId,
-      );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Open shift posted")),
-      );
-
+      await ShiftService.deleteShift(shiftId: s.id);
+      _showMessage('Shift deleted');
       await load();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
-      );
+      _showError(e);
     } finally {
-      if (mounted) setState(() => creating = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
   // ----------------------------
-  // APPROVE / REJECT DIALOG (shift requests — also covers claimed
-  // open shifts, since claiming just moves a shift to 'pending')
+  // COPY LAST WEEK
   // ----------------------------
-  Future<void> _reviewShift(ShiftModel shift, EmployeeProfile emp) async {
-    final noteController = TextEditingController();
 
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text("Shift Request — ${emp.displayName}"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "${_formatTime(shift.startTime)} – ${_formatTime(shift.endTime)}",
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                decoration: const InputDecoration(
-                  labelText: "Note (optional)",
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 2,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, 'reject'),
-              child: const Text("Reject", style: TextStyle(color: Colors.red)),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, 'approve'),
-              child: const Text("Approve"),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (action == null) return;
-
-    final managerId = SessionService.activeUserId;
-    if (managerId == null) return;
-
-    final note = noteController.text.trim();
-
-    try {
-      if (action == 'approve') {
-        await ShiftService.approveShift(
-          shiftId: shift.id,
-          managerId: managerId,
-          note: note.isEmpty ? null : note,
-        );
-      } else {
-        await ShiftService.rejectShift(
-          shiftId: shift.id,
-          managerId: managerId,
-          note: note.isEmpty ? null : note,
-        );
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(action == 'approve' ? "Shift approved" : "Shift rejected"),
-        ),
-      );
-
-      await load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  // ----------------------------
-  // APPROVE / REJECT DIALOG (shift swaps)
-  // ----------------------------
-  Future<void> _reviewSwap(ShiftModel shift) async {
-    final originalEmp = _employeeFor(shift.userId);
-    final targetEmp = _employeeFor(shift.swapTargetUserId);
-
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text("Shift Swap Approval"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text("${_formatTime(shift.startTime)} – ${_formatTime(shift.endTime)}"),
-              const SizedBox(height: 8),
-              Text("Currently: ${originalEmp?.displayName ?? 'Unknown'}"),
-              Text("Proposed: ${targetEmp?.displayName ?? 'Unknown'}"),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, 'reject'),
-              child: const Text("Reject", style: TextStyle(color: Colors.red)),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, 'approve'),
-              child: const Text("Approve"),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (action == null) return;
-
-    final managerId = SessionService.activeUserId;
-    if (managerId == null) return;
-
-    try {
-      if (action == 'approve') {
-        await ShiftService.approveSwap(shiftId: shift.id, managerId: managerId);
-      } else {
-        await ShiftService.rejectSwap(shiftId: shift.id, managerId: managerId);
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(action == 'approve' ? "Swap approved" : "Swap rejected"),
-        ),
-      );
-
-      await load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return "$hour:$minute";
-  }
-
-  String _fmtDate(DateTime dt) {
-    return "${dt.month}/${dt.day}/${dt.year}";
-  }
-
-  Future<String?> _pickRequiredSkill(List<EmployeeSkill> skills) async {
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text("Required Skill (optional)"),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("No required skill"),
-          ),
-          ...skills.map((s) => SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialogContext, s.id),
-                child: Text(s.label),
-              )),
-        ],
-      ),
-    );
-  }
-
-  // ----------------------------
-  // COPY THIS WEEK TO NEXT WEEK (schedule templates)
-  // ----------------------------
-  Future<void> _copyWeek() async {
-    if (creating) return;
-
+  Future<void> _copyLastWeek() async {
     final companyId = SessionService.activeCompanyId;
     final managerId = SessionService.activeUserId;
     if (companyId == null || managerId == null) return;
 
-    final now = DateTime.now();
-
-    // Source = this week (Monday through Sunday).
-    final sourceStart = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - DateTime.monday));
-    final sourceEnd = sourceStart.add(const Duration(days: 7));
-
-    // Target = next week.
-    final targetStart = sourceStart.add(const Duration(days: 7));
-    final targetEnd = sourceEnd.add(const Duration(days: 7));
-
-    final sourceCount = shifts.where((s) {
-      return (s.startTime.isAfter(sourceStart) ||
-              s.startTime.isAtSameMomentAs(sourceStart)) &&
-          (s.startTime.isBefore(sourceEnd) ||
-              s.startTime.isAtSameMomentAs(sourceEnd));
+    final sourceStart = weekStart.subtract(const Duration(days: 7));
+    final count = shifts.where((s) {
+      final inRange =
+          !s.startTime.isBefore(sourceStart) && s.startTime.isBefore(weekStart);
+      return inRange && (s.isApproved || (s.isOpen && s.userId == null));
     }).length;
 
-    if (sourceCount == 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("No shifts in the current week to copy"),
-          backgroundColor: Colors.orange,
-        ),
-      );
+    if (count == 0) {
+      _showMessage('Last week has no approved or open shifts to copy');
       return;
     }
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text("Copy This Week?"),
+        title: const Text('Copy last week?'),
         content: Text(
-          "Copy $sourceCount shift${sourceCount == 1 ? '' : 's'} from the "
-          "current week to next week? Each shift is copied as a fresh "
-          "manager-approved schedule entry — conflicts are skipped.",
+          'Copy $count shift${count == 1 ? '' : 's'} from the week of '
+          '${ScheduleUtils.day(sourceStart)} into this week. '
+          'Shifts that would clash with ones already here are skipped.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
+            child: const Text('Cancel'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Copy"),
+            child: const Text('Copy'),
           ),
         ],
       ),
     );
-
     if (confirmed != true) return;
 
-    setState(() => creating = true);
-
+    setState(() => busy = true);
     try {
+      final almostAWeek =
+          const Duration(days: 7) - const Duration(microseconds: 1);
       final copied = await ShiftService.copyShifts(
         companyId: companyId,
         createdBy: managerId,
         sourceStart: sourceStart,
-        sourceEnd: sourceEnd,
-        targetStart: targetStart,
-        targetEnd: targetEnd,
+        sourceEnd: sourceStart.add(almostAWeek),
+        targetStart: weekStart,
+        targetEnd: weekStart.add(almostAWeek),
       );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Copied $copied shift${copied == 1 ? '' : 's'} to next week")),
+      final skipped = count - copied;
+      _showMessage(
+        'Copied $copied shift${copied == 1 ? '' : 's'}'
+        '${skipped > 0 ? ' ($skipped skipped — already booked)' : ''}',
       );
-
       await load();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
-      );
+      _showError(e);
     } finally {
-      if (mounted) setState(() => creating = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
   // ----------------------------
-  // CREATE (manager scheduling = official, auto-approved, for self)
+  // UI
   // ----------------------------
-  Future<void> _create(int day, int hour) async {
-    if (creating) return;
 
-    final companyId = SessionService.activeCompanyId;
-
-    // IMPORTANT:
-    // This should eventually be selected employee, not current user.
-    // Preserved from original manager screen — not fixed in this
-    // pass. Long-press now covers "assign to anyone" via open shifts.
-    final userId = SessionService.activeUserId;
-
-    if (companyId == null || userId == null) return;
-
-    setState(() => creating = true);
-
-    final now = DateTime.now();
-
-    final start = DateTime(now.year, now.month, now.day, hour)
-        .add(Duration(days: day - now.weekday));
-
-    final end = start.add(const Duration(hours: 8));
-
-    try {
-      final analysis = await ShiftService.analyzeShift(
-        companyId: companyId,
-        userId: userId,
-        start: start,
-        end: end,
+  Future<void> _onMenu(String value) async {
+    if (value == 'copy') {
+      await _copyLastWeek();
+    } else if (value == 'recurring') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RecurringShiftScreen()),
       );
+      await load();
+    } else if (value == 'refresh') {
+      await load();
+    }
+  }
 
-      if (!analysis.canCreate) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("This shift conflicts with an existing shift"),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
+  @override
+  Widget build(BuildContext context) {
+    final weekEnd = weekStart.add(const Duration(days: 6));
 
-      // Collect advisory warnings in one pass: the standard
-      // availability/time-off warning from analyzeShift, plus the
-      // new live overtime-risk and labor-budget projections. All are
-      // non-blocking — the manager can always proceed.
-      final advisoryWarnings = <String>[];
-
-      if (analysis.warning != null) {
-        advisoryWarnings.add(analysis.warning!);
-      }
-
-      try {
-        final overtimeSettings = await OvertimeService.getSettings(companyId);
-        final projectedHours = LaborBudgetService.projectedWeeklyHours(
-          shifts: shifts,
-          newStart: start,
-          newEnd: end,
-          userId: userId,
-        );
-        if (LaborBudgetService.crossesOvertimeThreshold(
-          projectedHours: projectedHours,
-          overtime: overtimeSettings,
-        )) {
-          advisoryWarnings.add(
-            "Projected ${projectedHours.toStringAsFixed(1)} hrs this week — "
-            "crosses the ${overtimeSettings.weeklyThresholdHours.toStringAsFixed(0)}-hr "
-            "overtime threshold",
-          );
-        }
-      } catch (_) {
-        // Projection failed — fail open, don't block scheduling.
-      }
-
-      try {
-        final budgetSettings =
-            await LaborBudgetService.getSettings(companyId);
-        final projectedCost = await LaborBudgetService
-            .projectedWeeklyLaborCost(
-          companyId: companyId,
-          shifts: shifts,
-          newStart: start,
-          newEnd: end,
-          userId: userId,
-        );
-        if (LaborBudgetService.exceedsBudget(
-          projectedCost: projectedCost,
-          budget: budgetSettings,
-        )) {
-          advisoryWarnings.add(
-            "Projected weekly labor: \$${projectedCost.toStringAsFixed(2)} "
-            "(budget \$${budgetSettings.amount.toStringAsFixed(2)})",
-          );
-        }
-      } catch (_) {
-        // Projection failed — fail open, don't block scheduling.
-      }
-
-      String? requiredSkillId;
-      try {
-        final allSkills = await EmployeeSkillService.getSkills(companyId);
-        if (allSkills.isNotEmpty) {
-          requiredSkillId = await _pickRequiredSkill(allSkills);
-          if (requiredSkillId != null) {
-            final lacksSkill = await EmployeeSkillService.userLacksSkill(
-              companyId: companyId,
-              userId: userId,
-              skillId: requiredSkillId,
-            );
-            if (lacksSkill) {
-              final skill = allSkills.firstWhere((s) => s.id == requiredSkillId);
-              final emp = _employeeFor(userId);
-              advisoryWarnings.add(
-                "${emp?.displayName ?? 'Assigned employee'} lacks required skill: ${skill.label}",
-              );
-            }
-          }
-        }
-      } catch (_) {
-        // Skill check failed — fail open, don't block scheduling.
-      }
-
-      if (advisoryWarnings.isNotEmpty) {
-        if (!mounted) return;
-        final proceed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text("Heads up"),
-            content: Text(advisoryWarnings.join("\n\n")),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text("Cancel"),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Schedule'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: _onMenu,
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'copy',
+                child: ListTile(
+                  leading: Icon(Icons.content_copy),
+                  title: Text('Copy last week'),
+                ),
               ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text("Schedule Anyway"),
+              PopupMenuItem(
+                value: 'recurring',
+                child: ListTile(
+                  leading: Icon(Icons.repeat),
+                  title: Text('Repeating shifts'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'refresh',
+                child: ListTile(
+                  leading: Icon(Icons.refresh),
+                  title: Text('Refresh'),
+                ),
               ),
             ],
           ),
-        );
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: loading || busy ? null : () => _openEditor(),
+        icon: const Icon(Icons.add),
+        label: const Text('Add shift'),
+      ),
+      body: Column(
+        children: [
+          _weekBar(weekEnd),
+          if (busy) const LinearProgressIndicator(),
+          if (!loading && _needsReview > 0)
+            Container(
+              width: double.infinity,
+              color: Colors.orange.shade50,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                _needsReview == 1
+                    ? '1 request this week needs your review.'
+                    : '$_needsReview requests this week need your review.',
+                style: TextStyle(color: Colors.orange.shade900, fontSize: 13),
+              ),
+            ),
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: load,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                      children: List.generate(
+                        7,
+                        (i) => _daySection(weekStart.add(Duration(days: i))),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
-        if (proceed != true) return;
-      }
+  Widget _weekBar(DateTime weekEnd) {
+    final isThisWeek = ScheduleUtils.sameDay(
+      weekStart,
+      ScheduleUtils.mondayOf(DateTime.now()),
+    );
+    return Material(
+      color: Colors.teal.shade50,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Previous week',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => setState(
+                () => weekStart = weekStart.subtract(const Duration(days: 7)),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  Text(
+                    '${ScheduleUtils.day(weekStart)} – ${ScheduleUtils.day(weekEnd)}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.teal.shade900,
+                    ),
+                  ),
+                  if (!isThisWeek)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => setState(
+                        () =>
+                            weekStart = ScheduleUtils.mondayOf(DateTime.now()),
+                      ),
+                      child: const Text('Back to this week'),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next week',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => setState(
+                () => weekStart = weekStart.add(const Duration(days: 7)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-      await ShiftService.createShift(
-        companyId: companyId,
-        userId: userId,
-        start: start,
-        end: end,
-        createdBy: userId,
-        status: 'approved',
-        origin: 'manager_scheduled',
-        requiredSkillId: requiredSkillId,
-      );
+  Widget _daySection(DateTime day) {
+    final dayShifts = ScheduleUtils.shiftsOn(shifts, day);
+    final isToday = ScheduleUtils.sameDay(day, DateTime.now());
 
-      await load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
-      );
-    } finally {
-      if (mounted) setState(() => creating = false);
-    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                ScheduleUtils.day(day),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: isToday ? Colors.teal.shade800 : null,
+                ),
+              ),
+              if (isToday)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text(
+                    'Today',
+                    style: TextStyle(color: Colors.teal.shade700, fontSize: 12),
+                  ),
+                ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: busy ? null : () => _openEditor(day: day),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+          if (dayShifts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'No shifts',
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+              ),
+            )
+          else
+            ...dayShifts.map(_shiftCard),
+          const Divider(),
+        ],
+      ),
+    );
+  }
+
+  Widget _shiftCard(ShiftModel s) {
+    final color = _statusColor(s);
+    final label = _statusLabel(s);
+    final overnight = !ScheduleUtils.sameDay(s.startTime, s.endTime);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: busy ? null : () => _shiftActions(s),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                height: label == null ? 36 : 52,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _nameFor(s.userId),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${ScheduleUtils.time(s.startTime)} – '
+                      '${ScheduleUtils.time(s.endTime)}'
+                      '${overnight ? ' (next day)' : ''}'
+                      ' · ${ScheduleUtils.hours(s.startTime, s.endTime)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                    if (label != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.grey),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

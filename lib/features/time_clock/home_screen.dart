@@ -15,6 +15,10 @@ import '../availability/availability_screen.dart';
 import '../time_off/time_off_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../scheduling/swap_requests_screen.dart';
+import '../scheduling/my_shifts_screen.dart';
+import '../../core/services/shift_service.dart';
+import '../../core/utils/schedule_utils.dart';
+import '../../shared/models/shift_model.dart';
 import '../incident_reports/incident_report_submit_screen.dart';
 import '../../core/services/geofence_service.dart';
 import '../../shared/models/geofence_settings_model.dart';
@@ -37,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? activeShiftId;
   int unreadCount = 0;
   CompanySubscription? subscription;
+  ShiftModel? nextShift;
 
   @override
   void initState() {
@@ -56,9 +61,80 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await _loadUnreadCount();
     await _loadSubscription();
+    await _loadNextShift();
 
     if (!mounted) return;
     setState(() => loading = false);
+  }
+
+  /// The signed-in person's current or next approved shift, shown
+  /// under the clock button.
+  Future<void> _loadNextShift() async {
+    final companyId = SessionService.activeCompanyId;
+    final userId = SessionService.activeUserId;
+    if (companyId == null || userId == null) return;
+    try {
+      final now = DateTime.now();
+      final shifts = await ShiftService.getCompanyShifts(companyId);
+      final upcoming = shifts
+          .where((s) =>
+              s.userId == userId &&
+              (s.isApproved || s.isSwapRequested || s.isSwapPending) &&
+              s.endTime.isAfter(now))
+          .toList()
+        ..sort((a, b) => a.startTime.compareTo(b.startTime));
+      nextShift = upcoming.isEmpty ? null : upcoming.first;
+    } catch (_) {
+      nextShift = null;
+    }
+  }
+
+  String get _nextShiftText {
+    final s = nextShift;
+    if (s == null) return 'No upcoming shifts';
+    final now = DateTime.now();
+    if (!s.startTime.isAfter(now)) {
+      return 'Current shift: ${ScheduleUtils.time(s.startTime)} – '
+          '${ScheduleUtils.time(s.endTime)}';
+    }
+    if (ScheduleUtils.sameDay(s.startTime, now)) {
+      return 'Today: ${ScheduleUtils.time(s.startTime)} – '
+          '${ScheduleUtils.time(s.endTime)}';
+    }
+    return 'Next shift: ${ScheduleUtils.range(s.startTime, s.endTime)}';
+  }
+
+  Future<void> _openMyShifts() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MyShiftsScreen()),
+    );
+    await _loadNextShift();
+    if (mounted) setState(() {});
+  }
+
+  void _openFromMenu(String value) {
+    final Widget screen;
+    switch (value) {
+      case 'swaps':
+        screen = const SwapRequestsScreen();
+        break;
+      case 'availability':
+        screen = const AvailabilityScreen();
+        break;
+      case 'time_off':
+        screen = const TimeOffScreen();
+        break;
+      case 'incident':
+        screen = const IncidentReportSubmitScreen();
+        break;
+      case 'history':
+        screen = const HistoryScreen();
+        break;
+      default:
+        screen = const SettingsScreen();
+    }
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
   Future<void> _loadSubscription() async {
@@ -258,19 +334,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => loading = false);
   }
 
-  void _openIncidentReport() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const IncidentReportSubmitScreen()),
-    );
-    // No reload needed on return — this screen doesn't affect
-    // anything shown on HomeScreen. If the company doesn't have
-    // incident reporting enabled, IncidentReportSubmitScreen shows
-    // that message itself rather than this icon being hidden —
-    // keeps HomeScreen from needing an extra settings fetch just to
-    // decide whether to show the icon.
-  }
-
   @override
   Widget build(BuildContext context) {
     final role = SessionService.activeRole ?? 'employee';
@@ -291,59 +354,57 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _openNotifications,
           ),
           IconButton(
-            icon: const Icon(Icons.swap_horiz),
-            tooltip: "Swap Requests",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SwapRequestsScreen()),
-              );
-            },
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: "My Shifts",
+            onPressed: _openMyShifts,
           ),
-          IconButton(
-            icon: const Icon(Icons.event_available),
-            tooltip: "My Availability",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AvailabilityScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.beach_access),
-            tooltip: "Time Off",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TimeOffScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.report_outlined),
-            tooltip: "Report an Incident",
-            onPressed: _openIncidentReport,
-          ),
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: "Shift History",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HistoryScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: "Settings",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-            },
+          PopupMenuButton<String>(
+            tooltip: "More",
+            onSelected: _openFromMenu,
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'swaps',
+                child: ListTile(
+                  leading: Icon(Icons.swap_horiz),
+                  title: Text('Swap requests'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'availability',
+                child: ListTile(
+                  leading: Icon(Icons.event_available),
+                  title: Text('My availability'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'time_off',
+                child: ListTile(
+                  leading: Icon(Icons.beach_access),
+                  title: Text('Time off'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'history',
+                child: ListTile(
+                  leading: Icon(Icons.history),
+                  title: Text('My hours'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'incident',
+                child: ListTile(
+                  leading: Icon(Icons.report_outlined),
+                  title: Text('Report an incident'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'settings',
+                child: ListTile(
+                  leading: Icon(Icons.settings),
+                  title: Text('Settings'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -403,6 +464,21 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
+                          const SizedBox(height: 6),
+
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Text(
+                              _nextShiftText,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.teal.shade800,
+                              ),
+                            ),
+                          ),
+
                           const SizedBox(height: 32),
 
                           SizedBox(
@@ -438,13 +514,31 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 32),
+                          const SizedBox(height: 24),
+
+                          SizedBox(
+                            width: 260,
+                            height: 48,
+                            child: FilledButton.tonalIcon(
+                              onPressed: _openMyShifts,
+                              icon: const Icon(Icons.calendar_month_outlined),
+                              label: const Text("My Shifts"),
+                            ),
+                          ),
+
+                          const SizedBox(height: 16),
 
                           if (isManager)
                             OutlinedButton.icon(
                               onPressed: () {
-                                Navigator.push(
-                                  context,
+                                // Opened from the dashboard? Go back to it
+                                // instead of stacking a second copy.
+                                final navigator = Navigator.of(context);
+                                if (navigator.canPop()) {
+                                  navigator.pop();
+                                  return;
+                                }
+                                navigator.push(
                                   MaterialPageRoute(
                                     builder: (_) => const ManagerDashboard(),
                                   ),

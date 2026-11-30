@@ -9,7 +9,8 @@ class ShiftAnalyticsService {
     final Map<String, double> result = {};
 
     for (final s in shifts) {
-      if (s.userId == null) continue; // open shift — no assignee yet
+      // Only approved, assigned shifts count as scheduled hours.
+      if (s.userId == null || !s.isApproved) continue;
       final hours = s.duration.inMinutes / 60.0;
       result[s.userId!] = (result[s.userId!] ?? 0) + hours;
     }
@@ -24,7 +25,7 @@ class ShiftAnalyticsService {
     final Map<String, double> result = {};
 
     for (final s in shifts) {
-      if (s.userId == null) continue;
+      if (s.userId == null || !s.isApproved) continue;
       final weekStart = _startOfWeek(s.startTime);
       final key = _dateKey(weekStart);
       final hours = s.duration.inMinutes / 60.0;
@@ -41,7 +42,7 @@ class ShiftAnalyticsService {
     final Map<String, double> result = {};
 
     for (final s in shifts) {
-      if (s.userId == null) continue;
+      if (s.userId == null || !s.isApproved) continue;
       final key =
           "${s.startTime.year}-${s.startTime.month.toString().padLeft(2, '0')}";
       final hours = s.duration.inMinutes / 60.0;
@@ -54,7 +55,7 @@ class ShiftAnalyticsService {
   static double totalHours(List<ShiftModel> shifts) {
     double total = 0;
     for (final s in shifts) {
-      if (s.userId == null) continue;
+      if (s.userId == null || !s.isApproved) continue;
       total += s.duration.inMinutes / 60.0;
     }
     return total;

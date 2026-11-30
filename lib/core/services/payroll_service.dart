@@ -32,7 +32,6 @@ class PayrollService {
           'start_date': start.toIso8601String(),
           'end_date': end.toIso8601String(),
           'status': 'draft',
-          'created_by': createdBy,
         })
         .select()
         .single();

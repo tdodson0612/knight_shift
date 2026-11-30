@@ -113,13 +113,36 @@ void main() {
       );
 
       // Daily OT: 2+2+2+2+2 = 10
-      // Weekly raw: 50, weekly OT: 10
-      // Combined OT: 20, clamped to total (50)
+      // Weekly: only the non-daily-OT hours count (5 x 8 = 40),
+      // so weekly OT is 0 — each hour counts as overtime once.
       expect(result.totalHours, 50.0);
-      expect(result.overtimeHours, 20.0);
-      expect(result.regularHours, 30.0);
-      expect(result.overtimePay, 600.0); // 20 * 20 * 1.5
-      expect(result.totalPay, 1200.0);
+      expect(result.overtimeHours, 10.0);
+      expect(result.regularHours, 40.0);
+      expect(result.overtimePay, 300.0); // 10 * 20 * 1.5
+      expect(result.totalPay, 1100.0);
+    });
+
+    test('combined rule still finds weekly overtime past daily', () {
+      final settings = OvertimeSettings(
+        dailyEnabled: true,
+        dailyThresholdHours: 8.0,
+        weeklyEnabled: true,
+        weeklyThresholdHours: 40.0,
+        payMode: 'calculate_pay',
+        multiplier: 1.5,
+      );
+      // Six 9-hour days in one week: daily OT 6, countable 48 -> weekly OT 8.
+      final dailyHours = {
+        for (var d = 3; d <= 8; d++) DateTime(2026, 8, d): 9.0,
+      };
+      final result = OvertimeService.splitHours(
+        dailyHours: dailyHours,
+        hourlyRate: 10.0,
+        settings: settings,
+      );
+      expect(result.totalHours, 54.0);
+      expect(result.overtimeHours, 14.0);
+      expect(result.regularHours, 40.0);
     });
 
     test('hours_only mode — overtime tracked but pay is straight rate', () {
@@ -151,7 +174,7 @@ void main() {
       expect(result.totalPay, 360.0);
     });
 
-    test('clamp guards negative regular hours when combined OT exceeds total', () {
+    test('daily overtime is not counted again toward the weekly total', () {
       final settings = OvertimeSettings(
         dailyEnabled: true,
         dailyThresholdHours: 1.0,
@@ -171,11 +194,13 @@ void main() {
         settings: settings,
       );
 
+      // Daily OT: 1. Weekly counts only the 1 non-overtime hour,
+      // which is not over the 1-hour weekly threshold.
       expect(result.totalHours, 2.0);
-      expect(result.regularHours, 0.0); // clamped
-      expect(result.overtimeHours, 2.0);
-      expect(result.regularPay, 0.0);
-      expect(result.overtimePay, 60.0); // 2 * 20 * 1.5
+      expect(result.regularHours, 1.0);
+      expect(result.overtimeHours, 1.0);
+      expect(result.regularPay, 20.0);
+      expect(result.overtimePay, 30.0); // 1 * 20 * 1.5
     });
   });
 }

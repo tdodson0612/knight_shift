@@ -7,6 +7,7 @@ import '../../core/services/validation_service.dart';
 import '../../core/utils/friendly_error.dart';
 import '../company/company_gate.dart';
 import 'verify_email_screen.dart';
+import '../legal/privacy_terms_screen.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -159,6 +160,20 @@ class _SignupScreenState extends State<SignupScreen> {
                       loading ? "Creating account..." : "Create Account",
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const PrivacyTermsScreen()),
+                  ),
+                  child: const Text(
+                    "By creating an account you agree to the Terms and "
+                    "Privacy Policy",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12),
                   ),
                 ),
               ],

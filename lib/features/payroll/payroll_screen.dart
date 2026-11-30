@@ -1,6 +1,7 @@
 // lib/features/payroll/payroll_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/services/session_service.dart';
 import '../../core/services/shift_service.dart';
@@ -14,6 +15,7 @@ import '../../shared/models/shift_model.dart';
 import '../../shared/models/employee_profile.dart';
 import '../../shared/models/overtime_settings_model.dart';
 import '../../core/utils/friendly_error.dart';
+import '../../core/utils/schedule_utils.dart';
 
 class PayrollScreen extends StatefulWidget {
   const PayrollScreen({super.key});
@@ -43,8 +45,14 @@ class _PayrollScreenState extends State<PayrollScreen> {
 
   final Map<String, double> hourlyRates = {}; // sourced from EmployeeProfile.hourlyRate
 
-  DateTime start = DateTime.now().subtract(const Duration(days: 7));
-  DateTime end = DateTime.now();
+  // People with approved shifts in the period but no punches.
+  Set<String> missingPunches = {};
+
+  // Default period: last full week, Monday 12:00 AM to Sunday 11:59 PM.
+  DateTime start = ScheduleUtils.mondayOf(DateTime.now())
+      .subtract(const Duration(days: 7));
+  DateTime end = ScheduleUtils.mondayOf(DateTime.now())
+      .subtract(const Duration(microseconds: 1));
 
   @override
   void initState() {
@@ -70,6 +78,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
       overtimeSettings = results[2] as OvertimeSettings;
 
       final filtered = shifts.where((s) {
+        if (!s.isApproved) return false;
         final t = s.startTime;
         return (t.isAfter(start) || t.isAtSameMomentAs(start)) &&
                (t.isBefore(end) || t.isAtSameMomentAs(end));
@@ -117,17 +126,89 @@ class _PayrollScreenState extends State<PayrollScreen> {
           ..addAll(hours);
       }
 
+      missingPunches = PayrollAnalyticsService.usersMissingPunches(
+        shifts: filtered,
+        punchedHours: hoursByUser,
+        start: start,
+        end: end,
+      );
+
+      if (mounted) setState(() => loading = false);
+    } catch (e) {
+      if (!mounted) return;
       setState(() => loading = false);
-    } catch (_) {
-      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
+      );
     }
   }
+
+  Future<void> _pickPeriod() async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
+      lastDate: DateTime.now().add(const Duration(days: 31)),
+      initialDateRange: DateTimeRange(
+        start: start,
+        end: DateTime(end.year, end.month, end.day),
+      ),
+      helpText: 'Pay period',
+    );
+    if (picked == null) return;
+    setState(() {
+      start = DateTime(picked.start.year, picked.start.month, picked.start.day);
+      end = DateTime(picked.end.year, picked.end.month, picked.end.day)
+          .add(const Duration(days: 1))
+          .subtract(const Duration(microseconds: 1));
+    });
+    await load();
+  }
+
+  String get _periodLabel =>
+      '${_formatDate(start)} – ${_formatDate(end)}';
 
   Future<void> generatePayroll() async {
     final companyId = SessionService.activeCompanyId;
     final userId = SessionService.activeUserId;
 
     if (companyId == null || userId == null) return;
+
+    if (hoursByUser.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No punched hours in this period")),
+      );
+      return;
+    }
+
+    final people = hoursByUser.length == 1 ? '1 person' : '${hoursByUser.length} people';
+    var message =
+        "Saves pay for $people for $_periodLabel, using punched hours.";
+    if (missingPunches.isNotEmpty) {
+      final missing = missingPunches.length == 1
+          ? '1 person has'
+          : '${missingPunches.length} people have';
+      message += "\n\n$missing shifts but no punches and will get no pay. "
+          "Fix their time cards first if they worked.";
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Save this payroll?"),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Save payroll"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
 
     setState(() => generating = true);
 
@@ -163,7 +244,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Payroll generated")),
+        const SnackBar(content: Text("Payroll saved")),
       );
     } catch (e) {
       // Catches subscription-lock and any other service exception —
@@ -180,10 +261,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
   }
 
   // ----------------------------
-  // EXPORT (CSV, local file only — no sharing yet)
-  // NOTE: does not yet include the overtime breakdown columns even
-  // when overtime is enabled — ExportService's row shape wasn't
-  // touched as part of this change. Flag if you want that added.
+  // EXPORT — copies a CSV to the clipboard (paste into an email or
+  // spreadsheet) and also saves payroll.csv in the app's files.
   // ----------------------------
   Future<void> exportPayroll() async {
     if (hoursByUser.isEmpty) {
@@ -199,28 +278,47 @@ class _PayrollScreenState extends State<PayrollScreen> {
       final rows = hoursByUser.entries.map((e) {
         final rate = hourlyRates[e.key] ?? 20.0;
         final hours = e.value;
-        final total = breakdownByUser[e.key]?.totalPay ?? (hours * rate);
-
+        final breakdown = breakdownByUser[e.key];
         return {
           'name': name(e.key),
           'hours': hours,
+          'regular': breakdown?.regularHours ?? hours,
+          'overtime': breakdown?.overtimeHours ?? 0.0,
           'rate': rate,
-          'total': total,
+          'total': breakdown?.totalPay ?? (hours * rate),
         };
-      }).toList();
+      }).toList()
+        ..sort((a, b) => a['name'].toString().compareTo(b['name'].toString()));
 
-      await ExportService.exportPayrollCSV(rows);
+      final csv = ExportService.payrollCsv(rows, periodLabel: _periodLabel);
+      await Clipboard.setData(ClipboardData(text: csv));
+      try {
+        await ExportService.saveCsv(csv);
+      } catch (_) {
+        // The clipboard copy is what people use; the file is a bonus.
+      }
 
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Payroll exported successfully")),
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text("Payroll copied"),
+          content: const Text(
+            "The payroll spreadsheet (CSV) is copied. Paste it into an "
+            "email to your accountant, or into Google Sheets or Excel.",
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text("OK"),
+            ),
+          ],
+        ),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Export failed")),
+        SnackBar(content: Text("Export failed: ${friendlyError(e)}")),
       );
     } finally {
       if (mounted) {
@@ -253,16 +351,16 @@ class _PayrollScreenState extends State<PayrollScreen> {
           IconButton(
             icon: const Icon(Icons.date_range_outlined),
             tooltip: "Change period",
-            onPressed: () async {},
+            onPressed: loading ? null : _pickPeriod,
           ),
           IconButton(
             icon: const Icon(Icons.file_download_outlined),
-            tooltip: "Export CSV",
+            tooltip: "Copy payroll (CSV)",
             onPressed: exporting ? null : exportPayroll,
           ),
           IconButton(
-            icon: const Icon(Icons.play_arrow_outlined),
-            tooltip: "Generate payroll",
+            icon: const Icon(Icons.save_outlined),
+            tooltip: "Save payroll",
             onPressed: generating ? null : generatePayroll,
           ),
         ],
@@ -285,7 +383,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          "Period: ${_formatDate(start)} → ${_formatDate(end)}",
+                          "Period: $_periodLabel",
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -293,10 +391,52 @@ class _PayrollScreenState extends State<PayrollScreen> {
                           ),
                         ),
                       ),
-                      if (overtimeSettings.anyThresholdEnabled) _overtimeModeChip(),
+                      TextButton(
+                        onPressed: _pickPeriod,
+                        child: const Text("Change"),
+                      ),
                     ],
                   ),
                 ),
+                if (overtimeSettings.anyThresholdEnabled) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _overtimeModeChip(),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  "Pay is based on punched hours (clock in / clock out).",
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+                if (missingPunches.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.orange.shade200),
+                    ),
+                    child: Text(
+                      "Shifts but no punches: "
+                      "${missingPunches.map(name).join(', ')}. "
+                      "They get no pay for this period until a manager adds "
+                      "their hours in Time Entries.",
+                      style: TextStyle(
+                          fontSize: 13, color: Colors.orange.shade900),
+                    ),
+                  ),
+                ],
+                if (hoursByUser.isEmpty) ...[
+                  const SizedBox(height: 40),
+                  Text(
+                    "No punched hours in this period.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 ...hoursByUser.entries.map((e) {
                   final breakdown = breakdownByUser[e.key];

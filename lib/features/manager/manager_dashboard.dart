@@ -32,8 +32,12 @@ import '../reports/reports_screen.dart';
 import 'time_off_requests_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../billing/billing_screen.dart';
+import '../time_clock/home_screen.dart';
 
 enum _DashboardAction {
+  timeClock,
+  employees,
+  reports,
   invites,
   incidents,
   timeEntries,
@@ -442,11 +446,6 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
             onPressed: _openNotifications,
           ),
           IconButton(
-            icon: const Icon(Icons.people),
-            tooltip: "Employees",
-            onPressed: _openEmployees,
-          ),
-          IconButton(
             icon: const Icon(Icons.calendar_month),
             tooltip: "Scheduling",
             onPressed: _openScheduling,
@@ -456,15 +455,40 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
             tooltip: "Payroll",
             onPressed: _openPayroll,
           ),
-          IconButton(
-            icon: const Icon(Icons.bar_chart),
-            tooltip: "Reports",
-            onPressed: _openReports,
-          ),
           PopupMenuButton<_DashboardAction>(
             icon: const Icon(Icons.more_vert),
             tooltip: "More",
             itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: _DashboardAction.timeClock,
+                child: Row(
+                  children: [
+                    Icon(Icons.punch_clock, size: 20),
+                    SizedBox(width: 12),
+                    Text("My Time Clock & Shifts"),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: _DashboardAction.employees,
+                child: Row(
+                  children: [
+                    Icon(Icons.people, size: 20),
+                    SizedBox(width: 12),
+                    Text("Employees"),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: _DashboardAction.reports,
+                child: Row(
+                  children: [
+                    Icon(Icons.bar_chart, size: 20),
+                    SizedBox(width: 12),
+                    Text("Reports"),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: _DashboardAction.invites,
                 child: Row(
@@ -558,6 +582,15 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
             ],
             onSelected: (action) {
               switch (action) {
+                case _DashboardAction.timeClock:
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  );
+                case _DashboardAction.employees:
+                  _openEmployees();
+                case _DashboardAction.reports:
+                  _openReports();
                 case _DashboardAction.invites:
                   _openManageInvites();
                 case _DashboardAction.incidents:

@@ -108,10 +108,12 @@ class _RecurringShiftScreenState extends State<RecurringShiftScreen> {
       _error("Pick at least one day of the week");
       return;
     }
-    if (endTime.hour * 60 + endTime.minute <= startTime.hour * 60 + startTime.minute) {
-      _error("End time must be after start time");
+    if (endTime.hour == startTime.hour && endTime.minute == startTime.minute) {
+      _error("Start and end time can't be the same");
       return;
     }
+    // An end time before the start time is an overnight shift — it
+    // ends the next morning.
 
     setState(() => generating = true);
 

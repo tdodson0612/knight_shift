@@ -214,7 +214,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ..sort((a, b) => b.key.compareTo(a.key));
 
     return _section(
-      title: "Labor",
+      title: "Scheduled Labor",
       children: [
         _statRow("Total Hours", totalHours.toStringAsFixed(1)),
         const SizedBox(height: 12),

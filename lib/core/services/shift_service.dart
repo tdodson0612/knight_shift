@@ -98,6 +98,7 @@ class ShiftService {
     required String userId,
     required DateTime start,
     required DateTime end,
+    String? ignoreShiftId,
   }) async {
     final timeError =
         ValidationService.validateShiftTime(start, end);
@@ -111,10 +112,12 @@ class ShiftService {
       userId: userId,
       start: start,
       end: end,
+      ignoreShiftId: ignoreShiftId,
     );
 
     if (conflict) {
-      return ShiftAnalysis(false, "Shift conflict detected", null);
+      return ShiftAnalysis(
+          false, "This person already has a shift at that time", null);
     }
 
     final warning = await _checkAdvisories(
@@ -161,7 +164,7 @@ class ShiftService {
       );
 
       if (conflict) {
-        throw Exception("Shift conflict detected");
+        throw Exception("This person already has a shift at that time");
       }
     }
 
@@ -400,12 +403,10 @@ class ShiftService {
       throw Exception("Choose a different coworker to swap with");
     }
 
-    await _db.from('shifts').update({
-      'status': 'swap_requested',
-      'swap_target_user_id': targetUserId,
-      'status_changed_at': DateTime.now().toIso8601String(),
-      'status_changed_by': requestingUserId,
-    }).eq('id', shiftId);
+    await _db.rpc('request_swap', params: {
+      'p_shift_id': shiftId,
+      'p_target_user_id': targetUserId,
+    });
 
     await NotificationService.notifyUser(
       companyId: shift.companyId,
@@ -437,14 +438,10 @@ class ShiftService {
       );
     }
 
-    final newStatus = accept ? 'swap_pending' : 'approved';
-
-    await _db.from('shifts').update({
-      'status': newStatus,
-      'swap_target_user_id': accept ? targetUserId : null,
-      'status_changed_at': DateTime.now().toIso8601String(),
-      'status_changed_by': targetUserId,
-    }).eq('id', shiftId);
+    await _db.rpc('respond_to_swap', params: {
+      'p_shift_id': shiftId,
+      'p_accept': accept,
+    });
 
     if (accept) {
       await NotificationService.notifyManagers(
@@ -623,12 +620,19 @@ class ShiftService {
     int skipped = 0;
 
     for (final day in datesForRecurrence(startDate, endDate, daysOfWeek)) {
+      final start = DateTime(
+          day.year, day.month, day.day, startTime.hour, startTime.minute);
+      var end = DateTime(
+          day.year, day.month, day.day, endTime.hour, endTime.minute);
+      // An end time at or before the start means the shift ends the
+      // next morning (an overnight shift).
+      if (!end.isAfter(start)) end = end.add(const Duration(days: 1));
       try {
         await createShift(
           companyId: companyId,
           userId: userId,
-          start: DateTime(day.year, day.month, day.day, startTime.hour, startTime.minute),
-          end: DateTime(day.year, day.month, day.day, endTime.hour, endTime.minute),
+          start: start,
+          end: end,
           createdBy: createdBy,
           status: 'approved',
           origin: 'manager_scheduled',
@@ -685,7 +689,7 @@ class ShiftService {
   // COPY SHIFTS (schedule templates / "copy last week")
   // ----------------------------
 
-  /// Copies all approved/pending/open shifts in [sourceStart]..[sourceEnd]
+  /// Copies approved and open shifts in [sourceStart]..[sourceEnd]
   /// to a new date range [targetStart]..[targetEnd], preserving each
   /// shift's time-of-day and duration but shifting them forward (or
   /// backward) by the same amount. The [targetStart]..[targetEnd]
@@ -695,13 +699,9 @@ class ShiftService {
   /// subscription gating, time validation, and conflict checking all
   /// apply exactly as they do for a shift created one at a time.
   ///
-  /// Copies are ALWAYS `manager_scheduled` / `approved` regardless of
-  /// the source shift's status or origin. A template copy is a fresh
-  /// manager decision — not a re-approval of an old employee request,
-  /// and not a re-creation of someone's pending swap. Open shifts in
-  /// the source are copied as assigned-to-manager-approved shifts if
-  /// they had a claim, or as open shifts if they were still unclaimed;
-  /// either way they become manager decisions on the copy.
+  /// Assigned shifts are copied as `manager_scheduled` / `approved`;
+  /// open shifts stay open. A template copy is a fresh manager
+  /// decision — not a re-approval of an old employee request.
   ///
   /// Returns the number of shifts successfully copied (conflicts on
   /// individual shifts are skipped, not fatal).
@@ -729,6 +729,10 @@ class ShiftService {
 
     final allShifts = await getCompanyShifts(companyId);
     final sourceShifts = allShifts.where((s) {
+      // Only real schedule entries are copied: approved shifts and
+      // still-open shifts. Pending, rejected, cancelled and
+      // mid-swap shifts are left behind.
+      if (!s.isApproved && !(s.isOpen && s.userId == null)) return false;
       return (s.startTime.isAfter(sourceStart) ||
               s.startTime.isAtSameMomentAs(sourceStart)) &&
           (s.startTime.isBefore(sourceEnd) ||
@@ -744,16 +748,16 @@ class ShiftService {
       final newEnd = source.endTime.add(shiftOffset);
 
       try {
-        // Copies are always manager_scheduled / approved — a template
-        // copy is a fresh manager decision (see method doc comment).
+        final isOpen = source.userId == null;
         await createShift(
           companyId: companyId,
           userId: source.userId,
           start: newStart,
           end: newEnd,
           createdBy: createdBy,
-          status: 'approved',
-          origin: 'manager_scheduled',
+          status: isOpen ? 'open' : 'approved',
+          origin: isOpen ? 'open_posted' : 'manager_scheduled',
+          requiredSkillId: source.requiredSkillId,
         );
         copied++;
       } catch (_) {
@@ -763,6 +767,116 @@ class ShiftService {
     }
 
     return copied;
+  }
+
+  // ----------------------------
+  // EDIT / DELETE (managers)
+  // ----------------------------
+
+  /// Changes a shift's person and times. Assigning nobody turns it
+  /// into an open shift; assigning someone makes it approved.
+  static Future<void> updateShift({
+    required String shiftId,
+    required String? userId,
+    required DateTime start,
+    required DateTime end,
+    required String managerId,
+    String? requiredSkillId,
+  }) async {
+    final shift = await _fetchShift(shiftId);
+    if (shift == null) throw Exception("Shift not found");
+
+    if (await SubscriptionService.isLocked(shift.companyId)) {
+      throw Exception(
+        "Schedule editing is disabled — your trial has ended. Upgrade to continue.",
+      );
+    }
+
+    final error = ValidationService.validateShiftTime(start, end);
+    if (error != null) throw Exception(error);
+
+    if (userId != null) {
+      final conflict = await hasConflict(
+        companyId: shift.companyId,
+        userId: userId,
+        start: start,
+        end: end,
+        ignoreShiftId: shiftId,
+      );
+      if (conflict) {
+        throw Exception("This person already has a shift at that time");
+      }
+    }
+
+    await _db.from('shifts').update({
+      'user_id': userId,
+      'start_time': start.toIso8601String(),
+      'end_time': end.toIso8601String(),
+      'status': userId == null ? 'open' : 'approved',
+      'swap_target_user_id': null,
+      'required_skill_id': requiredSkillId,
+      'status_changed_at': DateTime.now().toIso8601String(),
+      'status_changed_by': managerId,
+    }).eq('id', shiftId);
+
+    try {
+      if (userId != null) {
+        await NotificationService.notifyUser(
+          companyId: shift.companyId,
+          userId: userId,
+          type: 'shift_updated',
+          title: 'Schedule updated',
+          body: 'You are scheduled ${_formatDateTime(start)} – '
+              '${_formatDateTime(end)}.',
+          relatedId: shiftId,
+          relatedType: 'shift',
+        );
+      }
+      if (shift.userId != null && shift.userId != userId) {
+        await NotificationService.notifyUser(
+          companyId: shift.companyId,
+          userId: shift.userId!,
+          type: 'shift_updated',
+          title: 'Schedule updated',
+          body: 'You are no longer scheduled for '
+              '${_formatDateTime(shift.startTime)}.',
+          relatedId: shiftId,
+          relatedType: 'shift',
+        );
+      }
+    } catch (_) {
+      // A missed notification shouldn't undo the schedule change.
+    }
+  }
+
+  static Future<void> deleteShift({required String shiftId}) async {
+    final shift = await _fetchShift(shiftId);
+    if (shift == null) return;
+
+    if (await SubscriptionService.isLocked(shift.companyId)) {
+      throw Exception(
+        "Schedule editing is disabled — your trial has ended. Upgrade to continue.",
+      );
+    }
+
+    await _db.from('shifts').delete().eq('id', shiftId);
+
+    try {
+      if (shift.userId != null && shift.endTime.isAfter(DateTime.now())) {
+        await NotificationService.notifyUser(
+          companyId: shift.companyId,
+          userId: shift.userId!,
+          type: 'shift_deleted',
+          title: 'Shift removed',
+          body: 'Your shift on ${_formatDateTime(shift.startTime)} was removed '
+              'from the schedule.',
+          relatedId: shiftId,
+          relatedType: 'shift',
+        );
+      }
+    } catch (_) {
+      // A missed notification shouldn't undo the delete.
+    }
   }
 
   static Future<ShiftModel?> _fetchShift(String shiftId) async {

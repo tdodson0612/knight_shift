@@ -107,7 +107,7 @@ class _ShiftDetailSheetState extends State<_ShiftDetailSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Couldn't post: $e"), backgroundColor: Colors.red),
+          SnackBar(content: Text("Couldn't post: ${friendlyError(e)}"), backgroundColor: Colors.red),
         );
       }
     } finally {

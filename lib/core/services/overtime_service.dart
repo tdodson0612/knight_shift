@@ -4,14 +4,10 @@
 // manager-configured thresholds, and the pure hour-splitting math
 // used by payroll generation. One domain, one service.
 //
-// Overlap rule (explicit product decision, confirmed with the human
-// — not invented here): when both daily and weekly thresholds are
-// enabled, hours already counted as daily overtime are ALSO counted
-// toward the weekly total's raw hours. This is the simpler of two
-// valid approaches and can result in some hours being paid at the
-// overtime rate under both rules — that tradeoff was chosen
-// deliberately over the more complex "exclude daily OT from weekly
-// total" approach.
+// Overlap rule (Terry's decision, Oct 2026): each hour counts as
+// overtime at most once. When both daily and weekly thresholds are
+// enabled, hours already counted as daily overtime are left OUT of
+// the weekly total, so no hour is paid at the overtime rate twice.
 
 import 'supabase_service.dart';
 import '../../shared/models/overtime_settings_model.dart';
@@ -84,15 +80,19 @@ class OvertimeService {
     }
 
     // 2. Weekly overtime: group days into Monday-start weeks, sum of
-    //    each week's hours over the weekly threshold. Uses the FULL
-    //    day totals (not reduced by daily OT already found above) —
-    //    see file-level note on the overlap rule.
+    //    each week's hours over the weekly threshold. Hours already
+    //    counted as daily overtime are excluded, so each hour counts
+    //    as overtime at most once (see file-level note).
     double weeklyOT = 0;
     if (settings.weeklyEnabled) {
       final Map<DateTime, double> weekTotals = {};
       for (final entry in dailyHours.entries) {
         final weekStart = _mondayOf(entry.key);
-        weekTotals[weekStart] = (weekTotals[weekStart] ?? 0) + entry.value;
+        final countable = settings.dailyEnabled &&
+                entry.value > settings.dailyThresholdHours
+            ? settings.dailyThresholdHours
+            : entry.value;
+        weekTotals[weekStart] = (weekTotals[weekStart] ?? 0) + countable;
       }
       for (final weekHours in weekTotals.values) {
         if (weekHours > settings.weeklyThresholdHours) {

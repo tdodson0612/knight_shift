@@ -151,9 +151,9 @@ class _AccountantViewScreenState extends State<AccountantViewScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return _section(
-      title: "Labor Hours",
+      title: "Scheduled Hours",
       children: [
-        _statRow("Total Hours (all history)", totalHours.toStringAsFixed(1)),
+        _statRow("Scheduled hours (all history)", totalHours.toStringAsFixed(1)),
         const SizedBox(height: 12),
         if (sorted.isEmpty)
           _emptyLine("No shifts recorded")

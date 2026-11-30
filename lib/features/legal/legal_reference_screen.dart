@@ -150,10 +150,9 @@ class _LegalReferenceScreenState extends State<LegalReferenceScreen> {
                   "days, or the next regular payday — whichever comes "
                   "first.",
               "",
-              "Missing these deadlines risks a penalty wage of up to 8× "
-                  "the employee's daily rate for every day late (capped at "
-                  "30 days) — this is a real, commonly-enforced penalty, "
-                  "not a formality.",
+              "Missing these deadlines can cost a penalty wage: the "
+                  "employee's pay for 8 hours for each day the check is "
+                  "late, for up to 30 days. This is commonly enforced.",
             ],
           ),
           _section(

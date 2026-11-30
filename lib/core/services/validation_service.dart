@@ -39,20 +39,19 @@ class ValidationService {
     return null;
   }
 
+  /// Overnight shifts are fine (end on the next day); anything from
+  /// 15 minutes up to 24 hours is accepted.
   static String? validateShiftTime(DateTime start, DateTime end) {
-    if (end.isBefore(start)) {
+    if (!end.isAfter(start)) {
       return "Shift end must be after start";
     }
-
-    final duration = end.difference(start).inHours;
-    if (duration <= 0) {
-      return "Invalid shift duration";
+    final minutes = end.difference(start).inMinutes;
+    if (minutes < 15) {
+      return "Shift must be at least 15 minutes";
     }
-
-    if (duration > 24) {
-      return "Shift too long";
+    if (minutes > 24 * 60) {
+      return "Shift too long (24 hours max)";
     }
-
     return null;
   }
 

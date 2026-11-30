@@ -83,8 +83,11 @@ class ReliabilityService {
   }) async {
     final now = DateTime.now();
 
+    // Only approved shifts count — rejected, cancelled, pending and
+    // open shifts were never really scheduled for that person.
     final evaluable = shifts.where((s) =>
         s.userId != null &&
+        s.isApproved &&
         s.endTime.isBefore(now) &&
         (s.startTime.isAfter(start) || s.startTime.isAtSameMomentAs(start)) &&
         (s.startTime.isBefore(end) || s.startTime.isAtSameMomentAs(end)));

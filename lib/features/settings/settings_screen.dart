@@ -17,6 +17,8 @@ import '../../core/services/shift_checklist_service.dart';
 import '../../core/services/clock_in_photo_service.dart';
 import '../../shared/models/shift_checklist_model.dart';
 import '../legal/legal_reference_screen.dart';
+import '../legal/privacy_terms_screen.dart';
+import '../../core/services/account_service.dart';
 import '../../core/services/labor_budget_service.dart';
 import '../../shared/models/labor_budget_settings_model.dart';
 import '../../core/services/employee_skill_service.dart';
@@ -604,6 +606,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _deleteAccount() async {
+    final controller = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text("Delete your account?"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "This permanently deletes your sign-in and removes you from "
+                "every team. Your future shifts go back to your team as open "
+                "shifts. Past hours and payroll stay with your employer.\n\n"
+                "This can't be undone. Type DELETE to confirm.",
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  hintText: "DELETE",
+                ),
+                onChanged: (_) => setDialogState(() {}),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text("Cancel"),
+            ),
+            TextButton(
+              onPressed: controller.text.trim().toUpperCase() == "DELETE"
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text(
+                "Delete forever",
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await AccountService.deleteMyAccount();
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const SplashRouter()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final companyName = SessionService.activeCompanyName ?? "No Company";
@@ -683,6 +751,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 _sectionHeader("About"),
                 _infoTile(Icons.info_outline, "App Version", _appVersion),
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text("Privacy & Terms"),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const PrivacyTermsScreen()),
+                  ),
+                ),
+                _infoTile(Icons.support_agent, "Help", supportEmail),
 
                 const SizedBox(height: 32),
                 SizedBox(
@@ -691,6 +770,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: _signOut,
                     icon: const Icon(Icons.logout),
                     label: const Text("Sign Out"),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton(
+                    onPressed: _deleteAccount,
+                    child: const Text(
+                      "Delete my account",
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ),
                 ),
               ],
@@ -794,9 +883,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (s.dailyEnabled && s.weeklyEnabled) ...[
               const SizedBox(height: 8),
               const Text(
-                "Note: hours counted as daily overtime are also "
-                "counted toward the weekly total, so some hours may "
-                "be paid at the overtime rate under both rules.",
+                "Each hour counts as overtime only once: hours already "
+                "paid as daily overtime don't count again toward the "
+                "weekly total.",
                 style: TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ],
