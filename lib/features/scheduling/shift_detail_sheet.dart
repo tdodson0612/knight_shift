@@ -14,6 +14,7 @@ import '../../core/services/shift_checklist_service.dart';
 import '../../shared/models/shift_model.dart';
 import '../../shared/models/shift_comment_model.dart';
 import '../../shared/models/shift_checklist_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 Future<void> showShiftDetailSheet(BuildContext context, ShiftModel shift) {
   return showModalBottomSheet(
@@ -150,7 +151,7 @@ class _ShiftDetailSheetState extends State<_ShiftDetailSheet> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+          SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
         );
       }
     }

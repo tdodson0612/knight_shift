@@ -14,6 +14,7 @@ import '../../core/services/time_entry_service.dart';
 import '../../core/services/clock_in_photo_service.dart';
 import '../../shared/models/employee_profile.dart';
 import '../../shared/models/time_entry_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 class TimeEntriesScreen extends StatefulWidget {
   const TimeEntriesScreen({super.key});
@@ -88,7 +89,7 @@ class _TimeEntriesScreenState extends State<TimeEntriesScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Couldn't load photo: \$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text("Couldn't load photo: ${friendlyError(e)}"), backgroundColor: Colors.red),
       );
     }
   }

@@ -9,6 +9,7 @@ import '../../core/services/employee_service.dart';
 import '../../shared/models/shift_model.dart';
 import '../../shared/models/employee_profile.dart';
 import 'shift_detail_sheet.dart';
+import '../../core/utils/friendly_error.dart';
 
 class SchedulingScreen extends StatefulWidget {
   const SchedulingScreen({super.key});
@@ -281,7 +282,7 @@ class _SchedulingScreenState extends State<SchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     }
   }
@@ -349,7 +350,7 @@ class _SchedulingScreenState extends State<SchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     }
   }
@@ -409,7 +410,7 @@ class _SchedulingScreenState extends State<SchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => creating = false);

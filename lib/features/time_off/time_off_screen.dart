@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/session_service.dart';
 import '../../core/services/time_off_service.dart';
 import '../../shared/models/time_off_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 class TimeOffScreen extends StatefulWidget {
   const TimeOffScreen({super.key});
@@ -164,7 +165,7 @@ class _TimeOffScreenState extends State<TimeOffScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
+        SnackBar(content: Text(friendlyError(e))),
       );
     }
   }

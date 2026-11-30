@@ -11,8 +11,8 @@ import '../../core/services/shift_service.dart';
 import '../../core/services/reliability_service.dart';
 import '../../core/services/employee_service.dart';
 import '../../core/services/employee_skill_service.dart';
-import '../../core/services/role_service.dart';
 import '../../shared/models/employee_skill_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 const List<String> _dayNames = [
   "Monday",
@@ -154,7 +154,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+          SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
         );
       }
     }
@@ -285,7 +285,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Couldn't save rate: \$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text("Couldn't save rate: ${friendlyError(e)}"), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => savingRate = false);
@@ -316,15 +316,6 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(employee.displayName),
-        actions: [
-          if (RoleService.isManager()) ...[
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: "Edit profile",
-              onPressed: null, // Future: inline edit mode
-            ),
-          ],
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

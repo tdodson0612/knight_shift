@@ -13,6 +13,7 @@ import '../../core/services/export_service.dart';
 import '../../shared/models/shift_model.dart';
 import '../../shared/models/employee_profile.dart';
 import '../../shared/models/overtime_settings_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 class PayrollScreen extends StatefulWidget {
   const PayrollScreen({super.key});
@@ -169,7 +170,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
       // e.g. "Payroll generation is disabled — your trial has ended."
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) {

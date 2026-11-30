@@ -12,6 +12,7 @@ import '../../core/services/session_service.dart';
 import '../../core/services/shift_service.dart';
 import '../../core/services/employee_service.dart';
 import '../../shared/models/employee_profile.dart';
+import '../../core/utils/friendly_error.dart';
 
 class RecurringShiftScreen extends StatefulWidget {
   const RecurringShiftScreen({super.key});
@@ -139,7 +140,7 @@ class _RecurringShiftScreenState extends State<RecurringShiftScreen> {
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      _error("$e");
+      _error(friendlyError(e));
     } finally {
       if (mounted) setState(() => generating = false);
     }

@@ -14,6 +14,7 @@ import '../../shared/models/employee_profile.dart';
 import '../../shared/models/employee_skill_model.dart';
 import '../scheduling/shift_detail_sheet.dart';
 import 'recurring_shift_screen.dart';
+import '../../core/utils/friendly_error.dart';
 
 class ManagerSchedulingScreen extends StatefulWidget {
   const ManagerSchedulingScreen({super.key});
@@ -384,7 +385,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => creating = false);
@@ -468,7 +469,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     }
   }
@@ -532,7 +533,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     }
   }
@@ -553,9 +554,9 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
       builder: (dialogContext) => SimpleDialog(
         title: const Text("Required Skill (optional)"),
         children: [
-          const SimpleDialogOption(
-            onPressed: null,
-            child: Text("No required skill"),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("No required skill"),
           ),
           ...skills.map((s) => SimpleDialogOption(
                 onPressed: () => Navigator.pop(dialogContext, s.id),
@@ -650,7 +651,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => creating = false);
@@ -819,7 +820,7 @@ class _ManagerSchedulingScreenState extends State<ManagerSchedulingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => creating = false);

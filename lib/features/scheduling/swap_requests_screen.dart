@@ -7,6 +7,7 @@ import '../../core/services/shift_service.dart';
 import '../../core/services/employee_service.dart';
 import '../../shared/models/shift_model.dart';
 import '../../shared/models/employee_profile.dart';
+import '../../core/utils/friendly_error.dart';
 
 class SwapRequestsScreen extends StatefulWidget {
   const SwapRequestsScreen({super.key});
@@ -99,7 +100,7 @@ class _SwapRequestsScreenState extends State<SwapRequestsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     }
   }

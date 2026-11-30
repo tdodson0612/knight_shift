@@ -14,6 +14,7 @@ import '../../core/services/shift_service.dart';
 import '../../core/services/payroll_analytics_service.dart';
 import '../../shared/models/subscription_model.dart';
 import 'manager_dashboard.dart';
+import '../../core/utils/friendly_error.dart';
 
 class _CompanySummary {
   final String companyId;
@@ -111,7 +112,7 @@ class _CompanyPortfolioScreenState extends State<CompanyPortfolioScreen> {
 
       s.subscription = await SubscriptionService.getSubscription(s.companyId);
     } catch (e) {
-      s.loadError = "$e";
+      s.loadError = friendlyError(e);
     }
   }
 

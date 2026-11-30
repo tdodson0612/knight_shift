@@ -7,6 +7,7 @@ import '../../core/services/session_service.dart';
 import '../../core/services/subscription_service.dart';
 import '../../core/services/deep_link_service.dart';
 import '../../shared/models/subscription_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 class BillingScreen extends StatefulWidget {
   /// Set when this screen was opened in response to the Stripe
@@ -88,7 +89,7 @@ class _BillingScreenState extends State<BillingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => checkingOut = false);
@@ -107,7 +108,7 @@ class _BillingScreenState extends State<BillingScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => openingPortal = false);

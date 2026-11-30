@@ -6,6 +6,7 @@ import '../../core/services/session_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/shift_service.dart';
 import '../../shared/models/notification_model.dart';
+import '../../core/utils/friendly_error.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -94,7 +95,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e"), backgroundColor: Colors.red),
+        SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => _actingOnId = null);

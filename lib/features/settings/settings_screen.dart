@@ -27,6 +27,7 @@ import '../../shared/models/overtime_settings_model.dart';
 import '../../shared/models/reliability_settings_model.dart';
 import '../../shared/models/incident_report_model.dart';
 import '../splash/splash_router.dart';
+import '../../core/utils/friendly_error.dart';
 
 // Static — not read from package_info_plus (no such dependency exists
 // in this project yet). Keep in sync with pubspec.yaml's `version:`
@@ -394,7 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       });
     } catch (e) {
-      _error("Couldn't get current location: \$e");
+      _error("Couldn't get current location: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => locatingNow = false);
     }
@@ -428,7 +429,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SnackBar(content: Text("Geofence settings saved")),
       );
     } catch (e) {
-      _error("Couldn't save geofence settings: \$e");
+      _error("Couldn't save geofence settings: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => savingGeofence = false);
     }
@@ -441,7 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await ShiftCommentService.setEnabled(companyId, v);
     } catch (e) {
-      _error("Couldn't save: \$e");
+      _error("Couldn't save: ${friendlyError(e)}");
     }
   }
 
@@ -452,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await ShiftChecklistService.setEnabled(companyId, v);
     } catch (e) {
-      _error("Couldn't save: \$e");
+      _error("Couldn't save: ${friendlyError(e)}");
     }
   }
 
@@ -471,7 +472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _newChecklistItemController.clear();
       checklistItems = await ShiftChecklistService.getItems(companyId);
     } catch (e) {
-      _error("Couldn't add item: \$e");
+      _error("Couldn't add item: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => savingShiftExtras = false);
     }
@@ -486,7 +487,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       checklistItems = await ShiftChecklistService.getItems(companyId);
       if (mounted) setState(() {});
     } catch (e) {
-      _error("Couldn't remove item: \$e");
+      _error("Couldn't remove item: ${friendlyError(e)}");
     }
   }
 
@@ -497,7 +498,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await ClockInPhotoService.setRequired(companyId, v);
     } catch (e) {
-      _error("Couldn't save: \$e");
+      _error("Couldn't save: ${friendlyError(e)}");
     }
   }
 
@@ -527,7 +528,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SnackBar(content: Text("Labor budget saved")),
       );
     } catch (e) {
-      _error("Couldn't save labor budget: \$e");
+      _error("Couldn't save labor budget: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => savingLaborBudget = false);
     }
@@ -544,7 +545,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _newSkillController.clear();
       skills = await EmployeeSkillService.getSkills(companyId);
     } catch (e) {
-      _error("Couldn't add skill: \$e");
+      _error("Couldn't add skill: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => savingSkills = false);
     }
@@ -559,7 +560,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       skills = await EmployeeSkillService.getSkills(companyId);
       if (mounted) setState(() {});
     } catch (e) {
-      _error("Couldn't remove skill: \$e");
+      _error("Couldn't remove skill: ${friendlyError(e)}");
     }
   }
 
@@ -578,7 +579,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           .update({'open_shift_priority': value})
           .eq('id', companyId);
     } catch (e) {
-      _error("Couldn't save open-shift priority: \$e");
+      _error("Couldn't save open-shift priority: ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => savingOpenShiftPriority = false);
     }

@@ -7,6 +7,7 @@ import '../../core/services/time_off_service.dart';
 import '../../core/services/employee_service.dart';
 import '../../shared/models/time_off_model.dart';
 import '../../shared/models/employee_profile.dart';
+import '../../core/utils/friendly_error.dart';
 
 class TimeOffRequestsScreen extends StatefulWidget {
   const TimeOffRequestsScreen({super.key});
@@ -152,7 +153,7 @@ class _TimeOffRequestsScreenState extends State<TimeOffRequestsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
+        SnackBar(content: Text(friendlyError(e))),
       );
     }
   }

@@ -7,6 +7,15 @@ import '../../shared/models/employee_profile.dart';
 class EmployeeService {
   static final _client = Supabase.instance.client;
 
+  /// The person's name, or their email if they haven't set a name, so
+  /// screens never show a blank where a name should be.
+  static String nameFromProfile(Map profile) {
+    final name = (profile['full_name'] ?? '').toString().trim();
+    if (name.isNotEmpty) return name;
+    final email = (profile['email'] ?? '').toString().trim();
+    return email.isNotEmpty ? email : 'Unnamed employee';
+  }
+
   /// COMPANY MEMBERS = SINGLE SOURCE OF TRUTH
   static Future<List<EmployeeProfile>> getCompanyEmployees(
     String companyId,
@@ -24,7 +33,7 @@ class EmployeeService {
 
       return EmployeeProfile(
         userId: (row['user_id'] ?? '').toString(),
-        displayName: (profile['full_name'] ?? '').toString(),
+        displayName: nameFromProfile(profile),
         email: (profile['email'] ?? '').toString(),
         role: (row['role'] ?? 'employee').toString(),
         companyId: companyId,
@@ -33,7 +42,9 @@ class EmployeeService {
             ? null
             : DateTime.tryParse(row['hire_date'].toString()),
       );
-    }).toList();
+    }).toList()
+      ..sort((a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
   }
 
   static Future<EmployeeProfile?> getEmployee(
@@ -54,7 +65,7 @@ class EmployeeService {
 
     return EmployeeProfile(
       userId: (response['user_id'] ?? '').toString(),
-      displayName: (profile['full_name'] ?? '').toString(),
+      displayName: nameFromProfile(profile),
       email: (profile['email'] ?? '').toString(),
       role: (response['role'] ?? 'employee').toString(),
       companyId: companyId,
