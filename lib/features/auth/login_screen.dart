@@ -3,8 +3,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/friendly_error.dart';
 import '../company/company_gate.dart';
+import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,11 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> login() async {
+    final email = emailController.text.trim().toLowerCase();
     setState(() => loading = true);
 
     try {
       await Supabase.instance.client.auth.signInWithPassword(
-        email: emailController.text.trim(),
+        email: email,
         password: passwordController.text.trim(),
       );
 
@@ -43,12 +47,44 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      final notConfirmed = e is AuthException &&
+          e.message.toLowerCase().contains('not confirmed');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Login failed: $e")),
+        SnackBar(
+          content: Text(
+            notConfirmed
+                ? "Login failed: please confirm your email first."
+                : "Login failed: ${friendlyError(e)}",
+          ),
+          action: notConfirmed
+              ? SnackBarAction(
+                  label: "Enter code",
+                  onPressed: () => _openVerify(email),
+                )
+              : null,
+        ),
       );
     }
 
     if (mounted) setState(() => loading = false);
+  }
+
+  void _openVerify(String email) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: email)),
+    );
+  }
+
+  void _openForgotPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: emailController.text.trim().toLowerCase(),
+        ),
+      ),
+    );
   }
 
   void _openSignup() {
@@ -97,6 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: "Email",
@@ -132,6 +169,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 12),
 
+                TextButton(
+                  onPressed: loading ? null : _openForgotPassword,
+                  child: const Text("Forgot password?"),
+                ),
                 TextButton(
                   onPressed: loading ? null : _openSignup,
                   child: const Text("Create account"),

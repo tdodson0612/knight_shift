@@ -13,6 +13,7 @@ import '../time_clock/home_screen.dart';
 import '../accountant/accountant_view_screen.dart';
 import 'company_selection_screen.dart';
 import '../auth/login_screen.dart';
+import '../auth/signup_screen.dart';
 
 class CompanyGate extends StatefulWidget {
   const CompanyGate({super.key});
@@ -113,6 +114,13 @@ class _CompanyGateState extends State<CompanyGate> {
     );
   }
 
+  void _openSignup() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SignupScreen()),
+    );
+  }
+
   void _openLogin() {
     Navigator.pushReplacement(
       context,
@@ -142,30 +150,55 @@ class _CompanyGateState extends State<CompanyGate> {
     }
 
     // ----------------------------
-    // NOT AUTHENTICATED — previously a dead end with no way back
-    // into the app. Now routes to the real LoginScreen, which
-    // already existed and worked, but was never wired in anywhere.
+    // NOT SIGNED IN — welcome screen with Sign In / Create account.
     // ----------------------------
     if (user == null) {
       return Scaffold(
         body: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
-                const SizedBox(height: 16),
-                const Text(
-                  "You've been signed out.",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: _openLogin,
-                  child: const Text("Sign In"),
-                ),
-              ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    "Knight Shift",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Schedules, time clock and time off for small teams.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
+                  ),
+                  const SizedBox(height: 40),
+                  SizedBox(
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _openLogin,
+                      child: const Text("Sign In"),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 50,
+                    child: OutlinedButton(
+                      onPressed: _openSignup,
+                      child: const Text("Create account"),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    "Invited by your manager? Create an account with the "
+                    "same email address they used.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

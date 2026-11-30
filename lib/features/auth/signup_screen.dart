@@ -3,7 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/validation_service.dart';
+import '../../core/utils/friendly_error.dart';
 import '../company/company_gate.dart';
+import 'verify_email_screen.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -13,17 +16,25 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
+  final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool loading = false;
+  bool showPassword = false;
 
   Future<void> signup() async {
-    final email = emailController.text.trim();
+    final name = nameController.text.trim();
+    final email = emailController.text.trim().toLowerCase();
     final password = passwordController.text.trim();
 
-    if (email.isEmpty || password.isEmpty) {
-      _error("Email and password are required");
+    final problem = ValidationService.validateSignup(
+      name: name,
+      email: email,
+      password: password,
+    );
+    if (problem != null) {
+      _error(problem);
       return;
     }
 
@@ -33,31 +44,28 @@ class _SignupScreenState extends State<SignupScreen> {
       final res = await Supabase.instance.client.auth.signUp(
         email: email,
         password: password,
+        data: {'full_name': name},
       );
-
-      final user = res.user;
-
-      if (user == null) {
-        throw Exception("Signup failed. No user returned.");
-      }
-
-      // IMPORTANT:
-      // At this point:
-      // - user exists in auth.users
-      // - BUT NOT in company_members yet
-      // - user MUST enter via invite OR company selection flow
-
-      await Supabase.instance.client.auth.refreshSession();
 
       if (!mounted) return;
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const CompanyGate()),
-        (route) => false,
-      );
+      if (res.session != null) {
+        // Email confirmation is turned off in Supabase: signed in already.
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const CompanyGate()),
+          (route) => false,
+        );
+      } else {
+        // Email confirmation is on: they need the code from their email.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: email)),
+        );
+      }
     } catch (e) {
-      _error(e.toString());
+      if (!mounted) return;
+      _error(friendlyError(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -71,6 +79,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   void dispose() {
+    nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
@@ -88,22 +97,32 @@ class _SignupScreenState extends State<SignupScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.shield_outlined, size: 56, color: Colors.teal),
-                const SizedBox(height: 20),
                 const Text(
                   "Create your account",
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "Start your workforce account",
+                  "Use the email your manager invited, if you have an invite.",
+                  textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 15, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 32),
-
+                TextField(
+                  controller: nameController,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: "Your name",
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: "Email",
@@ -112,19 +131,25 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
                 TextField(
                   controller: passwordController,
-                  obscureText: true,
+                  obscureText: !showPassword,
                   textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(
-                    labelText: "Password",
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock_outline),
+                  decoration: InputDecoration(
+                    labelText: "Password (8+ characters)",
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      tooltip: showPassword ? "Hide password" : "Show password",
+                      icon: Icon(
+                        showPassword ? Icons.visibility_off : Icons.visibility,
+                      ),
+                      onPressed: () =>
+                          setState(() => showPassword = !showPassword),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
-
                 SizedBox(
                   width: double.infinity,
                   height: 50,

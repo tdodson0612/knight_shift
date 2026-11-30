@@ -55,4 +55,19 @@ class ValidationService {
 
     return null;
   }
+
+  /// The first problem with a sign-up form, or null if it's all valid.
+  static String? validateSignup({
+    required String name,
+    required String email,
+    required String password,
+  }) {
+    if (name.trim().isEmpty) return "Enter your name";
+    final emailError = validateEmail(email);
+    if (emailError != null) return emailError;
+    if (password.length < 8) {
+      return "Use at least 8 characters for your password";
+    }
+    return null;
+  }
 }

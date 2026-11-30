@@ -87,6 +87,19 @@ class InviteService {
     return CreatedCompany.fromMap(Map<String, dynamic>.from(res as Map));
   }
 
+  /// Ready-to-send text a manager can copy after inviting someone.
+  static String inviteMessage({
+    required String companyName,
+    required String email,
+  }) {
+    return "You're invited to join $companyName on Knight Shift, the app "
+        "we use for schedules and the time clock.\n\n"
+        "1. Install Knight Shift (I'll send you the download link).\n"
+        "2. Tap Create account and sign up with this email: $email\n"
+        "3. Enter the code Knight Shift emails you.\n"
+        "4. Tap Accept next to $companyName.";
+  }
+
   static Future<List<CompanyInvite>> getCompanyInvites(
     String companyId,
   ) async {

@@ -1,6 +1,7 @@
 // lib/features/manager/manager_dashboard.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/session_service.dart';
@@ -10,6 +11,7 @@ import '../../core/services/payroll_analytics_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/subscription_service.dart';
 import '../../core/services/invite_service.dart';
+import '../../core/utils/friendly_error.dart';
 
 import '../../shared/models/employee_profile.dart';
 import '../../shared/models/shift_model.dart';
@@ -213,10 +215,16 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
   // INVITE EMPLOYEE
   // ----------------------------
   Future<void> sendInvite() async {
-    final email = emailController.text.trim();
+    final email = emailController.text.trim().toLowerCase();
     final companyId = SessionService.activeCompanyId;
 
-    if (email.isEmpty || companyId == null) return;
+    if (companyId == null) return;
+    if (email.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Enter the person's email address")),
+      );
+      return;
+    }
 
     try {
       await InviteService.inviteUser(
@@ -226,14 +234,75 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
       );
 
       emailController.clear();
-      setState(() => inviteRole = 'employee');
+      if (mounted) setState(() => inviteRole = 'employee');
       await load();
+
+      if (!mounted) return;
+      await _showInviteSentDialog(email);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("$e")),
+        SnackBar(content: Text(friendlyError(e))),
       );
     }
+  }
+
+  /// The app doesn't email invites itself, so after inviting someone the
+  /// manager gets a ready-made message to text or email them.
+  Future<void> _showInviteSentDialog(String email) async {
+    final companyName = SessionService.activeCompanyName ?? "our company";
+    final message = InviteService.inviteMessage(
+      companyName: companyName,
+      email: email,
+    );
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Invite created"),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Knight Shift doesn't email invites. Send $email this "
+                "message by text or email:",
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(message),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Done"),
+          ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text("Copy message"),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final navigator = Navigator.of(dialogContext);
+              await Clipboard.setData(ClipboardData(text: message));
+              navigator.pop();
+              messenger.showSnackBar(
+                const SnackBar(content: Text("Message copied")),
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   // ----------------------------
